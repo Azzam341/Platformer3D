@@ -53,6 +53,8 @@ public class PlayerInputHandler : MonoBehaviour
     public bool JumpReleased { get; private set; }
     /// <summary>True while sprint is held (or toggled on, for touch toggle mode).</summary>
     public bool SprintHeld { get; private set; }
+    /// <summary>True only on the frame the attack input went down (mouse, key, gamepad or touch).</summary>
+    public bool AttackPressed { get; private set; }
 
     public bool MobileControlsActive { get; private set; }
 
@@ -61,6 +63,8 @@ public class PlayerInputHandler : MonoBehaviour
     private InputAction stickLookAction;
     private InputAction jumpAction;
     private InputAction sprintAction;
+    private InputAction attackAction;      // keyboard / gamepad
+    private InputAction attackMouseAction; // only counts while the cursor is locked (PC)
     private InputAction unlockCursorAction;
     private InputAction relockCursorAction;
 
@@ -112,6 +116,10 @@ public class PlayerInputHandler : MonoBehaviour
         sprintAction = new InputAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
         sprintAction.AddBinding("<Gamepad>/leftStickPress");
 
+        attackAction = new InputAction("Attack", InputActionType.Button, "<Keyboard>/j");
+        attackAction.AddBinding("<Gamepad>/buttonWest");
+        attackMouseAction = new InputAction("AttackMouse", InputActionType.Button, "<Mouse>/leftButton");
+
         unlockCursorAction = new InputAction("UnlockCursor", InputActionType.Button, "<Keyboard>/escape");
         relockCursorAction = new InputAction("RelockCursor", InputActionType.Button, "<Mouse>/leftButton");
     }
@@ -123,6 +131,8 @@ public class PlayerInputHandler : MonoBehaviour
         stickLookAction.Enable();
         jumpAction.Enable();
         sprintAction.Enable();
+        attackAction.Enable();
+        attackMouseAction.Enable();
         unlockCursorAction.Enable();
         relockCursorAction.Enable();
         appliedModeValid = false;
@@ -135,6 +145,8 @@ public class PlayerInputHandler : MonoBehaviour
         stickLookAction.Disable();
         jumpAction.Disable();
         sprintAction.Disable();
+        attackAction.Disable();
+        attackMouseAction.Disable();
         unlockCursorAction.Disable();
         relockCursorAction.Disable();
         ClearOutputs();
@@ -147,6 +159,8 @@ public class PlayerInputHandler : MonoBehaviour
         stickLookAction?.Dispose();
         jumpAction?.Dispose();
         sprintAction?.Dispose();
+        attackAction?.Dispose();
+        attackMouseAction?.Dispose();
         unlockCursorAction?.Dispose();
         relockCursorAction?.Dispose();
     }
@@ -168,6 +182,8 @@ public class PlayerInputHandler : MonoBehaviour
         if (!appliedModeValid || appliedMode != mobileControlsMode)
             ApplyPlatformMode();
 
+        // Read before UpdateCursor: the click that re-locks the cursor must not also attack.
+        bool cursorWasLocked = Cursor.lockState == CursorLockMode.Locked;
         UpdateCursor();
 
         bool useMobile = MobileControlsActive && mobileInputUI != null;
@@ -215,6 +231,12 @@ public class PlayerInputHandler : MonoBehaviour
 
         // ---- Sprint ----
         SprintHeld = sprintAction.IsPressed() || (useMobile && mobileInputUI.SprintHeld);
+
+        // ---- Attack (edge flag valid for exactly one frame) ----
+        bool attack = attackAction.WasPressedThisFrame();
+        if (!useMobile && cursorWasLocked) attack |= attackMouseAction.WasPressedThisFrame();
+        if (useMobile) attack |= mobileInputUI.ConsumeAttack();
+        AttackPressed = attack;
     }
 
     private void ApplyPlatformMode()
@@ -265,6 +287,6 @@ public class PlayerInputHandler : MonoBehaviour
     {
         MoveInput = Vector2.zero;
         CameraInput = Vector2.zero;
-        JumpPressed = JumpHeld = JumpReleased = SprintHeld = false;
+        JumpPressed = JumpHeld = JumpReleased = SprintHeld = AttackPressed = false;
     }
 }

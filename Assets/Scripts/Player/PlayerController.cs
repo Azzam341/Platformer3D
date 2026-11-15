@@ -23,6 +23,10 @@ public class PlayerController : MonoBehaviour
     public PlayerHoverState Hover { get; private set; }
     /// <summary>Optional: without it the player cannot take damage or die.</summary>
     public PlayerHealth Health { get; private set; }
+    /// <summary>Optional: without it hits don't push the player.</summary>
+    public PlayerKnockback Knockback { get; private set; }
+    /// <summary>Optional: without it the player has no melee attack.</summary>
+    public PlayerMeleeCombo Combo { get; private set; }
     public bool IsGrounded { get; private set; }
     public bool IsDead { get; private set; }
 
@@ -36,6 +40,8 @@ public class PlayerController : MonoBehaviour
         StateMachine = GetComponent<PlayerStateMachine>();
         Hover = GetComponent<PlayerHoverState>();
         Health = GetComponent<PlayerHealth>();
+        Knockback = GetComponent<PlayerKnockback>();
+        Combo = GetComponent<PlayerMeleeCombo>();
         if (input == null) input = FindAnyObjectByType<PlayerInputHandler>();
         if (cameraTransform == null && Camera.main != null) cameraTransform = Camera.main.transform;
     }
@@ -84,11 +90,28 @@ public class PlayerController : MonoBehaviour
 
         // While dead every control input reads as zero; physics (gravity, landing) still runs.
         bool alive = !IsDead;
-        Vector2 move = alive ? input.MoveInput : Vector2.zero;
-        bool sprint = alive && input.SprintHeld;
-        bool jumpPressed = alive && input.JumpPressed;
-        bool jumpHeld = alive && input.JumpHeld;
-        bool jumpReleased = alive && input.JumpReleased;
+        bool stunned = Knockback != null && Knockback.IsStunned;
+        // While knocked back the player can't steer, jump or hover until the stun ends.
+        bool control = alive && !stunned;
+        Vector2 move = control ? input.MoveInput : Vector2.zero;
+        bool sprint = control && input.SprintHeld;
+        bool jumpPressed = control && input.JumpPressed;
+        bool jumpHeld = control && input.JumpHeld;
+        bool jumpReleased = control && input.JumpReleased;
+
+        // Melee combo: decided on last frame's ground state, before movement. While an attack plays,
+        // movement is slowed, facing is held and jumping is blocked (the combo itself never moves us).
+        bool allowRotation = true;
+        if (Combo != null)
+        {
+            // State-machine grounding ignores single-frame ground loss (bumps, pushing against an enemy),
+            // so a brief CharacterController flicker can't cancel a combo mid-swing.
+            Combo.Tick(control && input.AttackPressed, control, !StateMachine.IsAirborne, dt);
+            move *= Combo.MoveSpeedMultiplier;
+            if (Combo.IsAttacking) sprint = false;
+            allowRotation = Combo.AllowRotation;
+            if (Combo.BlocksJump) jumpPressed = jumpHeld = jumpReleased = false;
+        }
 
         float cameraYaw = cameraTransform != null ? cameraTransform.eulerAngles.y : 0f;
 
@@ -98,8 +121,9 @@ public class PlayerController : MonoBehaviour
             IsGrounded, Jump.IsJumping, Jump.VerticalVelocity, jumpPressed, jumpHeld, dt);
 
         Vector3 horizontal = Movement.Tick(move, sprint, cameraYaw, IsGrounded, dt,
-            hovering ? Hover.AirControl : -1f);
+            hovering ? Hover.AirControl : -1f, allowRotation);
         float vertical = Jump.Tick(IsGrounded, jumpPressed, jumpHeld, jumpReleased, dt, Hover);
+        if (Knockback != null) horizontal += Knockback.Tick(dt);
 
         CollisionFlags flags = characterController.Move((horizontal + Vector3.up * vertical) * dt);
         if ((flags & CollisionFlags.Above) != 0) Jump.CancelUpwardVelocity();

@@ -20,12 +20,15 @@ public class DamageSource : MonoBehaviour
     [SerializeField, Min(0f)] private float damage = 10f;
     [Tooltip("Minimum seconds between hits on the same target while contact continues.")]
     [SerializeField, Range(0.05f, 10f)] private float contactInterval = 1f;
+    [Tooltip("Knockback speed (m/s) pushing the target away from the owner. 0 = none.")]
+    [SerializeField, Min(0f)] private float knockback = 8f;
     [Tooltip("Only objects on these layers can be damaged.")]
     [SerializeField] private LayerMask targetLayers = ~0;
     [Tooltip("The object credited as the damage source (defaults to this object's root).")]
     [SerializeField] private GameObject owner;
 
     public float Damage { get => damage; set => damage = Mathf.Max(0f, value); }
+    public float Knockback { get => knockback; set => knockback = Mathf.Max(0f, value); }
 
     private readonly Dictionary<IDamageable, float> nextAllowedHit = new Dictionary<IDamageable, float>();
     private readonly List<IDamageable> expired = new List<IDamageable>();
@@ -62,7 +65,7 @@ public class DamageSource : MonoBehaviour
     public bool DealDamage(IDamageable target, Vector3 point)
     {
         if (target == null || target.IsDead || !isActiveAndEnabled) return false;
-        return target.TakeDamage(new DamageInfo(damage, owner, point));
+        return target.TakeDamage(new DamageInfo(damage, owner, point, knockback));
     }
 
     /// <summary>Convenience overload for a collider/GameObject found by other means (e.g. an attack overlap).</summary>

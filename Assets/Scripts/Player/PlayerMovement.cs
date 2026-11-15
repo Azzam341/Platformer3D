@@ -36,8 +36,9 @@ public class PlayerMovement : MonoBehaviour
 
     /// <summary>Computes this frame's horizontal velocity and rotates the character.</summary>
     /// <param name="airControlOverride">Air control to use instead of the default while airborne (e.g. hovering). Negative = default.</param>
+    /// <param name="allowRotation">False keeps the current facing (e.g. while an attack is committed).</param>
     public Vector3 Tick(Vector2 moveInput, bool sprintHeld, float cameraYaw, bool grounded, float deltaTime,
-                        float airControlOverride = -1f)
+                        float airControlOverride = -1f, bool allowRotation = true)
     {
         float inputMagnitude = Mathf.Clamp01(moveInput.magnitude);
         IsSprinting = sprintHeld && inputMagnitude >= sprintInputThreshold;
@@ -58,7 +59,7 @@ public class PlayerMovement : MonoBehaviour
             : Vector3.SmoothDamp(velocity, target, ref smoothVelocityRef, smoothTime, Mathf.Infinity, deltaTime);
         velocity.y = 0f;
 
-        if (inputMagnitude > 0.01f)
+        if (allowRotation && inputMagnitude > 0.01f)
         {
             float targetYaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
             float yaw = rotationSmoothTime <= 0f

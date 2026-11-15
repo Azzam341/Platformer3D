@@ -92,4 +92,15 @@ public class PlayerJump : MonoBehaviour
     {
         if (VerticalVelocity > 0f) VerticalVelocity = 0f;
     }
+
+    /// <summary>
+    /// Pops the player upward (knockback, bounce pads). Not a jump: it can't be cut short by
+    /// releasing Jump and doesn't enable hovering. Never reduces an existing upward speed.
+    /// </summary>
+    public void Launch(float upVelocity)
+    {
+        VerticalVelocity = Mathf.Max(VerticalVelocity, upVelocity);
+        IsJumping = false;
+        lastGroundedTime = float.NegativeInfinity; // no coyote jump out of a launch
+    }
 }

@@ -14,6 +14,7 @@ public class MobileInputUI : MonoBehaviour
     [SerializeField] private TouchLookArea lookArea;
     [SerializeField] private MobileButton jumpButton;
     [SerializeField] private MobileButton sprintButton;
+    [SerializeField] private MobileButton attackButton;
 
     [Header("Sprint")]
     [Tooltip("Hold: sprint while the button is held. Toggle: tap to switch sprint on/off " +
@@ -39,6 +40,9 @@ public class MobileInputUI : MonoBehaviour
     public Vector2 ConsumeLookDelta() => lookArea != null ? lookArea.ConsumeDelta() : Vector2.zero;
 
     public MobileButtonFrame ConsumeJump() => jumpButton != null ? jumpButton.Consume() : default;
+
+    /// <summary>True once per tap of the attack button.</summary>
+    public bool ConsumeAttack() => attackButton != null && attackButton.Consume().Pressed;
 
     public void SetVisible(bool visible)
     {
