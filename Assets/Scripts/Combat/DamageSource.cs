@@ -26,6 +26,9 @@ public class DamageSource : MonoBehaviour
     [SerializeField] private LayerMask targetLayers = ~0;
     [Tooltip("The object credited as the damage source (defaults to this object's root).")]
     [SerializeField] private GameObject owner;
+    [Tooltip("Only objects with this tag (on them or their root) take damage. Enemies use \"Player\" so they " +
+             "never hurt each other. Leave empty to damage anything.")]
+    [SerializeField] private string targetTag = "Player";
 
     public float Damage { get => damage; set => damage = Mathf.Max(0f, value); }
     public float Knockback { get => knockback; set => knockback = Mathf.Max(0f, value); }
@@ -79,6 +82,8 @@ public class DamageSource : MonoBehaviour
     {
         if ((targetLayers.value & (1 << other.gameObject.layer)) == 0) return null;
         if (other.transform.root == transform.root) return null; // never hurt ourselves
+        if (!string.IsNullOrEmpty(targetTag) && !other.CompareTag(targetTag) && !other.transform.root.CompareTag(targetTag))
+            return null; // e.g. enemies bumping into each other
         return other.GetComponentInParent<IDamageable>();
     }
 

@@ -2,19 +2,15 @@ using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// <summary>Motion trail that follows an animated bone during part of an attack.</summary>
+/// <summary>Look of a bone-following motion trail. Shared by attack trails and the hover trails.</summary>
 [Serializable]
-public class AttackTrailSettings
+public class TrailStyle
 {
     public bool enabled = true;
     [Tooltip("Animated bone the trail follows (e.g. mixamorig:LeftHand).")]
     public Transform bone;
     [Tooltip("Offset from the bone in metres, in the bone's orientation.")]
     public Vector3 offset;
-    [Tooltip("Normalized attack time when the trail starts emitting.")]
-    [Range(0f, 1f)] public float emitStart = 0.3f;
-    [Tooltip("Normalized attack time when the trail stops emitting (it then fades out over Duration).")]
-    [Range(0f, 1f)] public float emitEnd = 0.6f;
     [Tooltip("How long each trail segment lingers, in seconds.")]
     [Range(0.02f, 1f)] public float duration = 0.18f;
     [Tooltip("Trail width at the limb, in metres.")]
@@ -25,6 +21,33 @@ public class AttackTrailSettings
     public Gradient color = PlayerAttackEffects.FadeGradient(Color.white, new Color(0.4f, 0.85f, 1f));
     [Tooltip("Brightness multiplier (HDR; values > 1 bloom).")]
     [Range(0f, 10f)] public float glow = 3f;
+
+    /// <summary>World position the trail head should be at this frame.</summary>
+    public Vector3 HeadPosition => bone.position + bone.rotation * offset;
+}
+
+/// <summary>Motion trail that follows an animated bone during part of an attack.</summary>
+[Serializable]
+public class AttackTrailSettings : TrailStyle
+{
+    [Tooltip("Normalized attack time when the trail starts emitting.")]
+    [Range(0f, 1f)] public float emitStart = 0.3f;
+    [Tooltip("Normalized attack time when the trail stops emitting (it then fades out over Duration).")]
+    [Range(0f, 1f)] public float emitEnd = 0.6f;
+}
+
+/// <summary>Game-feel response when an attack connects: a brief freeze and a camera shake.</summary>
+[Serializable]
+public class HitFeelSettings
+{
+    [Tooltip("Real-time seconds the game freezes when the hit lands (hitstop). 0 = off.")]
+    [Range(0f, 0.3f)] public float hitStop = 0.06f;
+    [Tooltip("Time scale during the hitstop (0 = full freeze, small values = heavy slow-mo).")]
+    [Range(0f, 1f)] public float hitStopTimeScale = 0f;
+    [Tooltip("Camera shake strength in metres. 0 = off.")]
+    [Range(0f, 1f)] public float shakeAmplitude = 0.12f;
+    [Tooltip("Camera shake length in seconds (unscaled, so it plays through the hitstop).")]
+    [Range(0f, 1f)] public float shakeDuration = 0.18f;
 }
 
 /// <summary>Particle burst played where an attack connects.</summary>
@@ -71,9 +94,12 @@ public class PlayerAttackEffects : MonoBehaviour
         public string name = "Attack";
         public AttackTrailSettings trail = new AttackTrailSettings();
         public ImpactSettings impact = new ImpactSettings();
+        public HitFeelSettings feel = new HitFeelSettings();
     }
 
     [SerializeField] private PlayerMeleeCombo combo;
+    [Tooltip("Camera shaken when a hit lands. Found automatically if empty.")]
+    [SerializeField] private ThirdPersonCamera cameraRig;
     [Tooltip("One entry per combo attack, in combo order.")]
     [SerializeField] private AttackVfx[] attacks = Array.Empty<AttackVfx>();
 
@@ -108,6 +134,7 @@ public class PlayerAttackEffects : MonoBehaviour
     private void Awake()
     {
         if (combo == null) combo = GetComponent<PlayerMeleeCombo>();
+        if (cameraRig == null) cameraRig = FindAnyObjectByType<ThirdPersonCamera>();
         block = new MaterialPropertyBlock();
 
         // Effects live in their own unscaled root so bone scale (the rig is scaled ×28) never affects them.
@@ -115,7 +142,13 @@ public class PlayerAttackEffects : MonoBehaviour
 
         trails = new TrailRenderer[attacks.Length];
         trailLastEmit = new float[attacks.Length];
-        for (int i = 0; i < attacks.Length; i++) trails[i] = CreateTrail(attacks[i]);
+        for (int i = 0; i < attacks.Length; i++)
+        {
+            AttackTrailSettings t = attacks[i].trail;
+            trails[i] = t.enabled && t.bone != null
+                ? CreateTrail($"Trail_{attacks[i].name}", vfxRoot, trailMaterial, t, block)
+                : null;
+        }
 
         sparks = CreateParticles("Sparks", stretched: true);
         flashes = CreateParticles("Flash", stretched: false);
@@ -160,12 +193,12 @@ public class PlayerAttackEffects : MonoBehaviour
             if (trail == null) continue;
             AttackTrailSettings s = attacks[i].trail;
 
-            trail.transform.position = s.bone.position + s.bone.rotation * s.offset;
+            trail.transform.position = s.HeadPosition;
 
             bool emit = s.enabled && i == current && n >= s.emitStart && n <= s.emitEnd;
             if (emit && !trail.emitting)
             {
-                ApplyTrailSettings(trail, s); // picks up Inspector tweaks made in Play mode
+                ApplyTrailStyle(trail, s, block); // picks up Inspector tweaks made in Play mode
                 trail.Clear();                // a new swing never connects to the previous one
             }
             trail.emitting = emit;
@@ -180,6 +213,15 @@ public class PlayerAttackEffects : MonoBehaviour
     private void OnHitLanded(int index, IDamageable target, DamageInfo info)
     {
         if (index < 0 || index >= attacks.Length) return;
+
+        HitFeelSettings feel = attacks[index].feel;
+        if (feel != null)
+        {
+            if (feel.hitStop > 0f) HitStop.Play(feel.hitStop, feel.hitStopTimeScale);
+            if (cameraRig != null && feel.shakeAmplitude > 0f)
+                cameraRig.Shake(feel.shakeAmplitude, feel.shakeDuration);
+        }
+
         ImpactSettings s = attacks[index].impact;
         if (!s.enabled || sparks == null) return;
 
@@ -224,14 +266,13 @@ public class PlayerAttackEffects : MonoBehaviour
 
     // ---- construction --------------------------------------------------------------------------
 
-    private TrailRenderer CreateTrail(AttackVfx vfx)
+    /// <summary>Creates a non-emitting, View-aligned trail styled by <paramref name="style"/>.</summary>
+    public static TrailRenderer CreateTrail(string label, Transform parent, Material material, TrailStyle style,
+                                            MaterialPropertyBlock block)
     {
-        AttackTrailSettings s = vfx.trail;
-        if (!s.enabled || s.bone == null) return null;
-
-        var go = new GameObject($"Trail_{vfx.name}");
-        go.transform.SetParent(vfxRoot, false);
-        go.transform.position = s.bone.position;
+        var go = new GameObject(label);
+        go.transform.SetParent(parent, false);
+        if (style.bone != null) go.transform.position = style.HeadPosition;
 
         var trail = go.AddComponent<TrailRenderer>();
         trail.emitting = false;
@@ -244,19 +285,20 @@ public class PlayerAttackEffects : MonoBehaviour
         trail.shadowCastingMode = ShadowCastingMode.Off;
         trail.receiveShadows = false;
         trail.lightProbeUsage = LightProbeUsage.Off;
-        trail.sharedMaterial = trailMaterial;
-        ApplyTrailSettings(trail, s);
+        trail.sharedMaterial = material;
+        ApplyTrailStyle(trail, style, block);
         return trail;
     }
 
-    private void ApplyTrailSettings(TrailRenderer trail, AttackTrailSettings s)
+    /// <summary>Applies width, colour, lifetime and glow from <paramref name="style"/> to <paramref name="trail"/>.</summary>
+    public static void ApplyTrailStyle(TrailRenderer trail, TrailStyle style, MaterialPropertyBlock block)
     {
-        trail.time = s.duration;
-        trail.widthMultiplier = s.width;
-        trail.widthCurve = s.widthOverLength;
-        trail.colorGradient = s.color;
+        trail.time = style.duration;
+        trail.widthMultiplier = style.width;
+        trail.widthCurve = style.widthOverLength;
+        trail.colorGradient = style.color;
         trail.GetPropertyBlock(block);
-        block.SetColor(ColorId, new Color(s.glow, s.glow, s.glow, 1f));
+        block.SetColor(ColorId, new Color(style.glow, style.glow, style.glow, 1f));
         trail.SetPropertyBlock(block);
     }
 

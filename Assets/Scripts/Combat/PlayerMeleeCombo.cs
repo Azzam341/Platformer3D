@@ -11,6 +11,10 @@ public class ComboAttack
     public AnimationClip clip;
     [Tooltip("Playback speed. Written to the Animator's AttackSpeed parameter, so script and animation stay in sync.")]
     [Range(0.25f, 3f)] public float playbackSpeed = 1f;
+    [Tooltip("Normalized clip time the attack starts from. Skips the clip's wind-up so the strike comes " +
+             "out sooner after the button press. Synced in the Editor to the Offset of the Animator's " +
+             "Any State → AttackN transition, so hit/chain times below stay in the clip's own timeline.")]
+    [Range(0f, 0.9f)] public float startOffset = 0f;
 
     [Header("Hit")]
     [Min(0f)] public float damage = 10f;
@@ -41,6 +45,9 @@ public class ComboAttack
 /// independent timers, and hit detection; it never moves the player. <see cref="PlayerController"/>
 /// ticks it with the device-agnostic attack press and applies <see cref="MoveSpeedMultiplier"/>,
 /// <see cref="AllowRotation"/> and <see cref="BlocksJump"/> to the existing movement.
+///
+/// <see cref="ComboAttack.startOffset"/> is copied to the Offset of the matching Any State transition
+/// whenever it is edited (Editor only), because a state's Cycle Offset is ignored by non-looping clips.
 ///
 /// Timers:
 ///  • Restart cooldown — after a combo ends (finished or dropped), wait this long before a new one.
@@ -221,7 +228,7 @@ public class PlayerMeleeCombo : MonoBehaviour
         ComboAttack a = attacks[index];
         phase = Phase.Attacking;
         currentAttack = index;
-        attackTime = 0f;
+        attackTime = a.startOffset * a.Duration; // skip the wind-up; timing stays in clip-normalized terms
         chainReached = false;
         inputBuffered = false;
         hitThisSwing.Clear();
@@ -287,8 +294,38 @@ public class PlayerMeleeCombo : MonoBehaviour
         {
             if (a == null) continue;
             if (a.hitEnd < a.hitStart) a.hitEnd = a.hitStart;
+            if (a.startOffset > a.hitStart) a.startOffset = a.hitStart; // never skip past the hit
+        }
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.delayCall += SyncTransitionOffsets; // assets can't be edited inside OnValidate
+#endif
+    }
+
+#if UNITY_EDITOR
+    /// <summary>Writes each attack's <see cref="ComboAttack.startOffset"/> into the Animator controller.</summary>
+    private void SyncTransitionOffsets()
+    {
+        if (this == null || Application.isPlaying) return;
+        Animator anim = animator != null ? animator : GetComponentInChildren<Animator>();
+        if (anim == null || !(anim.runtimeAnimatorController is UnityEditor.Animations.AnimatorController controller)) return;
+
+        foreach (var layer in controller.layers)
+        foreach (var transition in layer.stateMachine.anyStateTransitions)
+        foreach (var condition in transition.conditions)
+        {
+            if (condition.parameter != "ComboStep" || condition.mode != UnityEditor.Animations.AnimatorConditionMode.Equals)
+                continue;
+            int index = Mathf.RoundToInt(condition.threshold) - 1;
+            if (index < 0 || index >= attacks.Length || attacks[index] == null) continue;
+            if (Mathf.Approximately(transition.offset, attacks[index].startOffset)) continue;
+
+            UnityEditor.Undo.RecordObject(transition, "Sync attack start offset");
+            transition.offset = attacks[index].startOffset;
+            UnityEditor.EditorUtility.SetDirty(transition);
+            UnityEditor.EditorUtility.SetDirty(controller);
         }
     }
+#endif
 
     private void OnDrawGizmosSelected()
     {
