@@ -1973,6 +1973,63 @@ Material:
     - _UnderlayColor: {r: 0, g: 0, b: 0, a: 0.5}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!1001 &1191206102
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3130353033404108440, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_Name
+      value: Swooper
+      objectReference: {fileID: 0}
+    - target: {fileID: 5223306957903222303, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 619
+      objectReference: {fileID: 0}
+    - target: {fileID: 5223306957903222303, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5223306957903222303, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 463
+      objectReference: {fileID: 0}
+    - target: {fileID: 5223306957903222303, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5223306957903222303, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5223306957903222303, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5223306957903222303, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5223306957903222303, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5223306957903222303, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5223306957903222303, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 88396142f34e6e6488e095bf75b5ded5, type: 3}
 --- !u!1 &1312553978
 GameObject:
   m_ObjectHideFlags: 0
@@ -2922,41 +2979,41 @@ MonoBehaviour:
   attacks:
   - name: Punch
     clip: {fileID: 7400000, guid: 595f7cb23fd068141b0b548ddab38f84, type: 2}
-    playbackSpeed: 1.2
+    playbackSpeed: 1.35
     startOffset: 0.22
     damage: 10
     hitStart: 0.42
     hitEnd: 0.62
     hitCenter: {x: 0, y: 0.8, z: 0.9}
     hitRadius: 0.9
-    chainPoint: 0.7
-    knockbackHorizontal: 5
+    chainPoint: 0.65
+    knockbackHorizontal: 7.5
     knockbackVertical: 0
   - name: Uppercut
     clip: {fileID: 7400000, guid: abe2545bb2da3714baa2e07d60f9c382, type: 2}
-    playbackSpeed: 1.1
+    playbackSpeed: 1.3
     startOffset: 0
     damage: 12
     hitStart: 0.3
     hitEnd: 0.48
     hitCenter: {x: 0, y: 0.9, z: 0.85}
     hitRadius: 1
-    chainPoint: 0.62
-    knockbackHorizontal: 7
-    knockbackVertical: 2.5
+    chainPoint: 0.52
+    knockbackHorizontal: 10
+    knockbackVertical: 3.5
   - name: Kick
     clip: {fileID: 7400000, guid: 5b6d3d8cbb2763642a93153683772d30, type: 2}
-    playbackSpeed: 1.25
+    playbackSpeed: 1.4
     startOffset: 0
     damage: 20
     hitStart: 0.3
     hitEnd: 0.48
     hitCenter: {x: 0, y: 0.7, z: 0.9}
     hitRadius: 0.95
-    chainPoint: 0.72
-    knockbackHorizontal: 12
-    knockbackVertical: 6
-  restartCooldown: 0.35
+    chainPoint: 0.6
+    knockbackHorizontal: 16
+    knockbackVertical: 7.5
+  restartCooldown: 0.15
   comboInputWindow: 0.119
   comboLateGrace: 0.285
   inputSpamCooldown: 0.127
@@ -4111,6 +4168,64 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 64b993db7fed3d145b96d1e901e59e5c, type: 3}
+--- !u!1 &1760394201
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1760394202}
+  - component: {fileID: 1760394203}
+  m_Layer: 0
+  m_Name: PauseMenu
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1760394202
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1760394201}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1760394203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1760394201}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 132905d3012444369159c004b3ccb0aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PauseMenu
+  input: {fileID: 2047688873}
+  titleScene: TitleScreen
+  font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  overlayColor: {r: 0, g: 0, b: 0, a: 0.6}
+  buttonNormal: {r: 0.18, g: 0.52, b: 0.78, a: 1}
+  buttonHighlighted: {r: 0.26, g: 0.66, b: 0.95, a: 1}
+  buttonPressed: {r: 0.12, g: 0.38, b: 0.6, a: 1}
+  titleSize: 96
+  buttonLabelSize: 48
+  buttonSize: {x: 420, y: 96}
+  buttonGap: 24
+  canvasSortingOrder: 200
+  touchButtonSize: 110
+  touchButtonMargin: 40
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -4128,3 +4243,5 @@ SceneRoots:
   - {fileID: 893127399}
   - {fileID: 913056589}
   - {fileID: 8613373815924727216}
+  - {fileID: 1191206102}
+  - {fileID: 1760394202}

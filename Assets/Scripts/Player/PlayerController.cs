@@ -80,6 +80,23 @@ public class PlayerController : MonoBehaviour
         if (input != null) input.SetInputEnabled(true);
     }
 
+    /// <summary>
+    /// Moves the player to <paramref name="position"/> facing <paramref name="yawDegrees"/> without any
+    /// movement, clearing velocity, vertical motion, hover and knockback, and snaps the camera behind them.
+    /// The CharacterController is disabled around the move so it cannot cancel the teleport.
+    /// </summary>
+    public void TeleportTo(Vector3 position, float yawDegrees)
+    {
+        characterController.enabled = false;
+        transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yawDegrees, 0f));
+        Movement.ResetVelocity();
+        Jump.ResetVerticalMotion();
+        if (Hover != null) Hover.ForceStop();
+        if (Knockback != null) Knockback.ClearKnockback();
+        characterController.enabled = true;
+        if (cameraTransform != null && cameraTransform.TryGetComponent(out ThirdPersonCamera cam)) cam.SnapToTarget(yawDegrees);
+    }
+
     private void Update()
     {
         if (input == null) return;

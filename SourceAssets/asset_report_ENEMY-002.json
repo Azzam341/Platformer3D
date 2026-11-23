@@ -1,0 +1,41 @@
+[
+  {
+    "name": "Kenney Space Kit - turret_single",
+    "category": "model/turret",
+    "source": "https://kenney.nl/assets/space-kit",
+    "url": "https://kenney.nl/assets/space-kit",
+    "price": "free",
+    "license": "CC0 1.0 (License.txt: 'License: (Creative Commons Zero, CC0) ... free to use in personal, educational and commercial projects')",
+    "attribution": "Not required; optional 'Kenney (www.kenney.nl)'",
+    "download_date": "2026-11-20",
+    "local_scratch_path": "C:\\Users\\HP\\AppData\\Local\\Temp\\claude\\23dcac2a24a83cc4\\3e4fdecb-c3a3-4aa1-a87f-ee76997857dc\\scratchpad\\assets\\turret_selected",
+    "intended_project_path": "Assets/Models/Turret/",
+    "notes": "FBX 7.3 ASCII. Nodes: turret_single (base) > turret (head, pivot at head centre y=0.35) > 2x Group (barrels, extend to local -Z in glTF). 576 tris, 4 flat-colour materials (dark, metal, metalDark, metalRed), no textures, no animation. Also turret_double.fbx (876 tris, head node only)."
+  },
+  {
+    "name": "Quaternius Animated Monsters - Bat",
+    "category": "model/swooper",
+    "source": "https://opengameart.org/content/lowpoly-animated-monsters",
+    "url": "https://opengameart.org/sites/default/files/Animated%20Monster%20Pack%20by%20%40Quaternius.zip",
+    "price": "free",
+    "license": "CC0 1.0 (License.txt: 'CC0 1.0 Universal (CC0 1.0) Public Domain Dedication'; OGA page license CC0)",
+    "attribution": "Not required; optional 'Animated Monsters by Quaternius https://www.patreon.com/quaternius'",
+    "download_date": "2026-11-20",
+    "local_scratch_path": "C:\\Users\\HP\\AppData\\Local\\Temp\\claude\\23dcac2a24a83cc4\\3e4fdecb-c3a3-4aa1-a87f-ee76997857dc\\scratchpad\\assets\\swooper_selected",
+    "intended_project_path": "Assets/Models/Swooper/",
+    "notes": "Bat.fbx (binary) + Bat.blend. Armature BatArmature (28 bones incl Wing1-4.L/R), separate Eyes mesh + EyeArmature. ~1046 tris, 4 flat materials, no textures. Clips (24fps): Bat_Attack 1-22, Bat_Attack2 1-31, Bat_Death 1-30, Bat_Flying 1-31, Bat_Hit 1-31. No takeoff/landing/idle. Use Generic rig."
+  },
+  {
+    "name": "Kenney Sci-Fi Sounds + Impact Sounds (selected)",
+    "category": "sfx",
+    "source": "https://kenney.nl/assets/sci-fi-sounds ; https://kenney.nl/assets/impact-sounds",
+    "url": "https://kenney.nl/assets/sci-fi-sounds",
+    "price": "free",
+    "license": "CC0 1.0 (License.txt in each pack)",
+    "attribution": "Not required",
+    "download_date": "2026-11-20",
+    "local_scratch_path": "C:\\Users\\HP\\AppData\\Local\\Temp\\claude\\23dcac2a24a83cc4\\3e4fdecb-c3a3-4aa1-a87f-ee76997857dc\\scratchpad\\assets\\sfx_selected",
+    "intended_project_path": "Assets/Audio/SFX/Enemies/",
+    "notes": "turret_shot=laserSmall_000, projectile_impact=impactMetal_light_000, swooper_land_thud=impactSoft_heavy_000, enemy_death_explosion=explosionCrunch_000, turret_charge_beep=computerNoise_000 (119 KB, likely long, weak match). No screech or wing flap found."
+  }
+]

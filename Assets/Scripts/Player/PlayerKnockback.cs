@@ -39,6 +39,9 @@ public class PlayerKnockback : MonoBehaviour
         if (jump != null) jump.Launch(up);
     }
 
+    /// <summary>Cancels any running knockback and stun (used when the player is teleported).</summary>
+    public void ClearKnockback() => knockback.Clear();
+
     /// <summary>This frame's knockback velocity (horizontal). Called by <see cref="PlayerController"/>.</summary>
     public Vector3 Tick(float deltaTime) => knockback.Tick(deltaTime);
 }

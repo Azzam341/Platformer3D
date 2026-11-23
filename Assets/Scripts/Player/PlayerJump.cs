@@ -87,6 +87,19 @@ public class PlayerJump : MonoBehaviour
         return VerticalVelocity;
     }
 
+    /// <summary>
+    /// Forgets all vertical state (falling speed, jump flags, buffered presses) as if the player had just
+    /// landed. Used by <see cref="PlayerController.TeleportTo"/> so a fast fall speed never carries over.
+    /// </summary>
+    public void ResetVerticalMotion()
+    {
+        VerticalVelocity = groundedStickVelocity;
+        IsJumping = false;
+        JumpedThisFrame = false;
+        lastGroundedTime = Time.time;
+        lastJumpPressedTime = float.NegativeInfinity;
+    }
+
     /// <summary>Called when the character hits a ceiling.</summary>
     public void CancelUpwardVelocity()
     {

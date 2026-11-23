@@ -1,5 +1,7 @@
+using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -14,8 +16,13 @@ public class TitleScreen : MonoBehaviour
     [SerializeField] private Button playButton;
     [SerializeField] private Button quitButton;
 
+    private IDisposable joystickUI;
+
     private void Awake()
     {
+        // Lets generic HID / SDL joysticks navigate the menu (clone of the module's UI actions).
+        joystickUI = JoystickUIBindings.Apply(FindAnyObjectByType<InputSystemUIInputModule>());
+
         // The game scene locks the cursor; make sure it is usable here.
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -42,6 +49,12 @@ public class TitleScreen : MonoBehaviour
     {
         if (playButton != null && EventSystem.current != null)
             EventSystem.current.SetSelectedGameObject(playButton.gameObject);
+    }
+
+    private void OnDestroy()
+    {
+        joystickUI?.Dispose();
+        joystickUI = null;
     }
 
     public void Play() => SceneManager.LoadScene(gameScene);

@@ -54,9 +54,17 @@ public abstract class Health : MonoBehaviour, IDamageable, IHealth
         if (invulnerableTimeLeft <= 0f) SetInvulnerable(false, 0f);
     }
 
-    public bool TakeDamage(DamageInfo damage)
+    public bool TakeDamage(DamageInfo damage) => TakeDamage(damage, false);
+
+    /// <summary>
+    /// Damage with an option to skip the invincibility check (environmental falls that must always hurt).
+    /// Ignoring only skips the <c>isInvulnerable</c> test: death, the damage event and the new I-frames
+    /// that follow a hit behave exactly as for <see cref="TakeDamage(DamageInfo)"/>.
+    /// </summary>
+    /// <param name="ignoreIFrames">True to land the hit even while invulnerable.</param>
+    public bool TakeDamage(DamageInfo damage, bool ignoreIFrames)
     {
-        if (isDead || isInvulnerable || damage.Amount <= 0f) return false;
+        if (isDead || (isInvulnerable && !ignoreIFrames) || damage.Amount <= 0f) return false;
 
         currentHealth = Mathf.Max(0f, currentHealth - damage.Amount);
         Damaged?.Invoke(damage, currentHealth);
@@ -69,6 +77,17 @@ public abstract class Health : MonoBehaviour, IDamageable, IHealth
 
         if (iFrameDuration > 0f) SetInvulnerable(true, iFrameDuration);
         return true;
+    }
+
+    /// <summary>
+    /// Kills this character at once, bypassing invincibility frames (falling into a pit or deep water).
+    /// Does nothing if already dead. Raises <see cref="Died"/> like normal death, but not <see cref="Damaged"/>.
+    /// </summary>
+    public void Kill()
+    {
+        if (isDead) return;
+        currentHealth = 0f;
+        Die();
     }
 
     /// <summary>Restores health up to the maximum. Returns the amount actually healed.</summary>

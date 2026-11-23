@@ -193,7 +193,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c604a311f16a4f14792d4c79c6c92d72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TitleScreen
-  gameScene: Demo
+  gameScene: Wilderness
   playButton: {fileID: 2088518745}
   quitButton: {fileID: 1433498706}
 --- !u!114 &555673111

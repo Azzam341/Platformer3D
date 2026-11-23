@@ -63,6 +63,19 @@ public class ThirdPersonCamera : MonoBehaviour
     private float CurrentShakeAmplitude() =>
         shakeTimeLeft > 0f ? shakeAmplitude * (shakeTimeLeft / shakeDuration) : 0f;
 
+    /// <summary>
+    /// Puts the camera straight behind the target at <paramref name="yawDegrees"/> (default pitch) with no
+    /// smoothing, so a teleport does not sweep the camera across the level.
+    /// </summary>
+    public void SnapToTarget(float yawDegrees)
+    {
+        yaw = smoothYaw = yawDegrees;
+        pitch = smoothPitch = startPitch;
+        yawVelocity = pitchVelocity = 0f;
+        if (target != null) focus = target.position + targetOffset;
+        focusVelocity = Vector3.zero;
+    }
+
     private void Awake()
     {
         if (input == null) input = FindAnyObjectByType<PlayerInputHandler>();
