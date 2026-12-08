@@ -44,7 +44,13 @@ public class TitleScreen : MonoBehaviour
             EventSystem.current.SetSelectedGameObject(playButton.gameObject);
     }
 
-    public void Play() => SceneManager.LoadScene(gameScene);
+    /// <summary>New game: a fresh run of the game scene, loaded with a fade.</summary>
+    public void Play()
+    {
+        if (SceneLoader.IsLoading) return;
+        LevelSession.Reset();
+        SceneLoader.Load(gameScene);
+    }
 
     public void Quit()
     {

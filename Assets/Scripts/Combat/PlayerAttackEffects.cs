@@ -222,12 +222,16 @@ public class PlayerAttackEffects : MonoBehaviour
                 cameraRig.Shake(feel.shakeAmplitude, feel.shakeDuration);
         }
 
-        ImpactSettings s = attacks[index].impact;
-        if (!s.enabled || sparks == null) return;
+        EmitImpact(sparks, flashes, attacks[index].impact, info.Point, combo.transform.forward);
+    }
 
-        Vector3 p = info.Point;
-        Vector3 forward = combo.transform.forward;
-
+    /// <summary>
+    /// Emits one impact burst (sparks, optional horizontal ring, flash) into the given particle systems. Shared by the
+    /// melee hits and the blaster (<see cref="PlayerGun"/>), so both have the same look.
+    /// </summary>
+    public static void EmitImpact(ParticleSystem sparks, ParticleSystem flashes, ImpactSettings s, Vector3 p, Vector3 forward)
+    {
+        if (s == null || !s.enabled || sparks == null) return;
         int sparkCount = Mathf.RoundToInt(s.sparkCount * s.intensity);
         for (int k = 0; k < sparkCount; k++)
         {
@@ -247,7 +251,7 @@ public class PlayerAttackEffects : MonoBehaviour
                 s.sparkSize.y, s.sparkLifetime.y, s.color);
         }
 
-        if (s.flashSize > 0f)
+        if (s.flashSize > 0f && flashes != null)
             Emit(flashes, p, Vector3.zero, s.flashSize * s.intensity, s.flashLifetime, s.color);
     }
 
@@ -302,10 +306,18 @@ public class PlayerAttackEffects : MonoBehaviour
         trail.SetPropertyBlock(block);
     }
 
-    private ParticleSystem CreateParticles(string label, bool stretched)
+    private ParticleSystem CreateParticles(string label, bool stretched) =>
+        CreateImpactParticles($"Impact_{label}", vfxRoot, particleMaterial, stretched, maxParticles, particleGlow, sparkGravity, block);
+
+    /// <summary>
+    /// A world-space particle system that only shows particles given to it through <see cref="EmitImpact"/>
+    /// (stretched sparks or billboard flashes), with the additive VFX material at the given glow.
+    /// </summary>
+    public static ParticleSystem CreateImpactParticles(string label, Transform parent, Material material, bool stretched,
+                                                       int maxParticles, float glow, float sparkGravity, MaterialPropertyBlock block)
     {
-        var go = new GameObject($"Impact_{label}");
-        go.transform.SetParent(vfxRoot, false);
+        var go = new GameObject(label);
+        go.transform.SetParent(parent, false);
         var ps = go.AddComponent<ParticleSystem>();
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
@@ -336,7 +348,7 @@ public class PlayerAttackEffects : MonoBehaviour
         col.color = fade;
 
         var r = go.GetComponent<ParticleSystemRenderer>();
-        r.sharedMaterial = particleMaterial;
+        r.sharedMaterial = material;
         r.shadowCastingMode = ShadowCastingMode.Off;
         r.receiveShadows = false;
         r.lightProbeUsage = LightProbeUsage.Off;
@@ -349,7 +361,7 @@ public class PlayerAttackEffects : MonoBehaviour
         else r.renderMode = ParticleSystemRenderMode.Billboard;
 
         r.GetPropertyBlock(block);
-        block.SetColor(ColorId, new Color(particleGlow, particleGlow, particleGlow, 1f));
+        block.SetColor(ColorId, new Color(glow, glow, glow, 1f));
         r.SetPropertyBlock(block);
 
         ps.Play(); // keeps simulating Emit()ted particles; emits nothing on its own

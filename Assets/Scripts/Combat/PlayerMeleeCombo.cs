@@ -30,6 +30,13 @@ public class ComboAttack
     [Tooltip("Normalized clip time at which this attack is 'finished': a buffered next attack starts here, " +
              "otherwise the combo ends here (the rest of the clip blends back to locomotion).")]
     [Range(0.05f, 1f)] public float chainPoint = 0.75f;
+    [Tooltip("Early chain: when a next attack is buffered, it may start (cancelling this attack's recovery) from this " +
+             "normalized time instead of waiting for Chain Point. Never earlier than Hit End, so this attack's hit " +
+             "always gets its full window. 0 = off (chain at Chain Point). Recovery without a follow-up is unchanged.")]
+    [Range(0f, 1f)] public float chainCancelPoint = 0f;
+
+    /// <summary>Normalized time at which a buffered next attack starts.</summary>
+    public float EffectiveChainPoint => chainCancelPoint > 0f ? Mathf.Clamp(chainCancelPoint, hitEnd, chainPoint) : chainPoint;
 
     [Header("Knockback (0 = none)")]
     [Tooltip("Horizontal knockback speed (m/s) along the player's facing.")]
@@ -162,6 +169,12 @@ public class PlayerMeleeCombo : MonoBehaviour
         if (IsAttacking) TickAttack(deltaTime);
     }
 
+    /// <summary>Drops any attack in progress (respawn).</summary>
+    public void CancelCombo()
+    {
+        if (IsAttacking) EndCombo(false);
+    }
+
     private void HandlePress()
     {
         float now = Time.time;
@@ -184,7 +197,8 @@ public class PlayerMeleeCombo : MonoBehaviour
                     return;
                 }
                 ComboAttack a = attacks[currentAttack];
-                float secondsToChain = a.chainPoint * a.Duration - attackTime;
+                // The input window is measured to the point where the next attack would actually start.
+                float secondsToChain = a.EffectiveChainPoint * a.Duration - attackTime;
                 if (secondsToChain <= comboInputWindow)
                 {
                     Accept(now);
@@ -206,6 +220,13 @@ public class PlayerMeleeCombo : MonoBehaviour
         float n = attackTime / a.Duration;
 
         if (InHitWindow(a, n)) DetectHits(a);
+
+        // Early chain: a buffered follow-up starts as soon as the effective chain point (>= hit end) is reached.
+        if (!chainReached && inputBuffered && currentAttack < attacks.Length - 1 && n >= a.EffectiveChainPoint)
+        {
+            StartAttack(currentAttack + 1);
+            return;
+        }
 
         if (!chainReached && n >= a.chainPoint)
         {
@@ -295,6 +316,7 @@ public class PlayerMeleeCombo : MonoBehaviour
             if (a == null) continue;
             if (a.hitEnd < a.hitStart) a.hitEnd = a.hitStart;
             if (a.startOffset > a.hitStart) a.startOffset = a.hitStart; // never skip past the hit
+            if (a.chainCancelPoint > 0f) a.chainCancelPoint = Mathf.Clamp(a.chainCancelPoint, a.hitEnd, a.chainPoint);
         }
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.delayCall += SyncTransitionOffsets; // assets can't be edited inside OnValidate

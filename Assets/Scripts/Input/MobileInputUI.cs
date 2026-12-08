@@ -15,6 +15,10 @@ public class MobileInputUI : MonoBehaviour
     [SerializeField] private MobileButton jumpButton;
     [SerializeField] private MobileButton sprintButton;
     [SerializeField] private MobileButton attackButton;
+    [Tooltip("Opens the pause menu. Hidden together with the other touch controls while a menu is open.")]
+    [SerializeField] private MobileButton pauseButton;
+    [Tooltip("Optional: switches between Punch and Gun mode (PlayerWeaponMode).")]
+    [SerializeField] private MobileButton weaponButton;
 
     [Header("Sprint")]
     [Tooltip("Hold: sprint while the button is held. Toggle: tap to switch sprint on/off " +
@@ -43,6 +47,15 @@ public class MobileInputUI : MonoBehaviour
 
     /// <summary>True once per tap of the attack button.</summary>
     public bool ConsumeAttack() => attackButton != null && attackButton.Consume().Pressed;
+
+    /// <summary>True while the attack button is held (continuous fire in Gun mode).</summary>
+    public bool AttackHeld => attackButton != null && attackButton.IsHeld;
+
+    /// <summary>True once per tap of the combat-mode button.</summary>
+    public bool ConsumeWeaponSwitch() => weaponButton != null && weaponButton.Consume().Pressed;
+
+    /// <summary>True once per tap of the pause button.</summary>
+    public bool ConsumePause() => pauseButton != null && pauseButton.Consume().Pressed;
 
     public void SetVisible(bool visible)
     {

@@ -33,6 +33,9 @@ public class DamageSource : MonoBehaviour
     public float Damage { get => damage; set => damage = Mathf.Max(0f, value); }
     public float Knockback { get => knockback; set => knockback = Mathf.Max(0f, value); }
 
+    /// <summary>(target, info) — raised when a hit from this source was accepted (for attack sounds and effects).</summary>
+    public event System.Action<IDamageable, DamageInfo> DamageDealt;
+
     private readonly Dictionary<IDamageable, float> nextAllowedHit = new Dictionary<IDamageable, float>();
     private readonly List<IDamageable> expired = new List<IDamageable>();
 
@@ -68,7 +71,10 @@ public class DamageSource : MonoBehaviour
     public bool DealDamage(IDamageable target, Vector3 point)
     {
         if (target == null || target.IsDead || !isActiveAndEnabled) return false;
-        return target.TakeDamage(new DamageInfo(damage, owner, point, knockback));
+        var info = new DamageInfo(damage, owner, point, knockback);
+        if (!target.TakeDamage(info)) return false;
+        DamageDealt?.Invoke(target, info);
+        return true;
     }
 
     /// <summary>Convenience overload for a collider/GameObject found by other means (e.g. an attack overlap).</summary>

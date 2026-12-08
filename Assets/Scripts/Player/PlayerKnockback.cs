@@ -41,4 +41,7 @@ public class PlayerKnockback : MonoBehaviour
 
     /// <summary>This frame's knockback velocity (horizontal). Called by <see cref="PlayerController"/>.</summary>
     public Vector3 Tick(float deltaTime) => knockback.Tick(deltaTime);
+
+    /// <summary>Stops any knockback and stun at once (respawn).</summary>
+    public void Clear() => knockback.Clear();
 }

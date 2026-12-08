@@ -346,6 +346,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   owner: {fileID: 0}
+  targetTag: Player
 --- !u!1 &4240246922057899217
 GameObject:
   m_ObjectHideFlags: 0
@@ -358,6 +359,8 @@ GameObject:
   - component: {fileID: 4208219125040519606}
   - component: {fileID: 3300605572167277415}
   - component: {fileID: 6781085055000556722}
+  - component: {fileID: 7952969546383490851}
+  - component: {fileID: 1697985068598965401}
   m_Layer: 0
   m_Name: EnemyWalker
   m_TagString: Untagged
@@ -452,6 +455,7 @@ MonoBehaviour:
   holdHeadingRadius: 1.2
   overheadHeight: 0.4
   gravity: -25
+  startDormant: 0
   knockback:
     strength: 1
     upwardSpeed: 4
@@ -465,6 +469,139 @@ MonoBehaviour:
   lieDuration: 1.2
   deathDuration: 0.6
   state: 0
+--- !u!82 &7952969546383490851
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4240246922057899217}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 0
+  MinDistance: 1.5
+  MaxDistance: 20
+  Pan2D: 0
+  rolloffMode: 1
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!114 &1697985068598965401
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4240246922057899217}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78e75d310981d354792ed57c36c66015, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyAudio
+  source: {fileID: 7952969546383490851}
+  step:
+    clips:
+    - {fileID: 8300000, guid: 2d854b1a57877dd40ad72e06330b870d, type: 3}
+    - {fileID: 8300000, guid: 389e617b96a7b4648aaa12cd25fb0b94, type: 3}
+    - {fileID: 8300000, guid: e77fd77c6bc72c64a91b583307be63d2, type: 3}
+    volume: 0.35
+    pitch: {x: 0.9, y: 1.1}
+    cooldown: 0.1
+  attack:
+    clips:
+    - {fileID: 8300000, guid: ba5c0eb1ad9b35d489d2a642a22094f4, type: 3}
+    - {fileID: 8300000, guid: e0ed8f100cdf4e54689732182855e932, type: 3}
+    volume: 0.8
+    pitch: {x: 0.95, y: 1.05}
+    cooldown: 0.4
+  death:
+    clips:
+    - {fileID: 8300000, guid: 47f3b0588d6c4ac49a82730dd45398fd, type: 3}
+    volume: 0.9
+    pitch: {x: 0.95, y: 1.05}
+    cooldown: 1
+  stepDistance: 0.75
+  minStepSpeed: 0.3
 --- !u!1 &4440601240119829065
 GameObject:
   m_ObjectHideFlags: 0

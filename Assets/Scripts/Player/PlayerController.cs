@@ -27,6 +27,8 @@ public class PlayerController : MonoBehaviour
     public PlayerKnockback Knockback { get; private set; }
     /// <summary>Optional: without it the player has no melee attack.</summary>
     public PlayerMeleeCombo Combo { get; private set; }
+    /// <summary>Optional: Punch / Gun mode. In Gun mode the attack input fires the gun instead of punching.</summary>
+    public PlayerWeaponMode WeaponMode { get; private set; }
     public bool IsGrounded { get; private set; }
     public bool IsDead { get; private set; }
 
@@ -42,6 +44,7 @@ public class PlayerController : MonoBehaviour
         Health = GetComponent<PlayerHealth>();
         Knockback = GetComponent<PlayerKnockback>();
         Combo = GetComponent<PlayerMeleeCombo>();
+        WeaponMode = GetComponent<PlayerWeaponMode>();
         if (input == null) input = FindAnyObjectByType<PlayerInputHandler>();
         if (cameraTransform == null && Camera.main != null) cameraTransform = Camera.main.transform;
     }
@@ -106,12 +109,15 @@ public class PlayerController : MonoBehaviour
         {
             // State-machine grounding ignores single-frame ground loss (bumps, pushing against an enemy),
             // so a brief CharacterController flicker can't cancel a combo mid-swing.
-            Combo.Tick(control && input.AttackPressed, control, !StateMachine.IsAirborne, dt);
+            bool punchMode = WeaponMode == null || !WeaponMode.IsGunMode;
+            Combo.Tick(control && punchMode && input.AttackPressed, control, !StateMachine.IsAirborne, dt);
             move *= Combo.MoveSpeedMultiplier;
             if (Combo.IsAttacking) sprint = false;
             allowRotation = Combo.AllowRotation;
             if (Combo.BlocksJump) jumpPressed = jumpHeld = jumpReleased = false;
         }
+        // Gun mode: the character faces where the camera looks (PlayerGun turns it) and moves in any direction.
+        if (WeaponMode != null && WeaponMode.IsGunMode) allowRotation = false;
 
         float cameraYaw = cameraTransform != null ? cameraTransform.eulerAngles.y : 0f;
 

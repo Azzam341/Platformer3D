@@ -11,7 +11,7 @@ using UnityEngine;
 /// </summary>
 [RequireComponent(typeof(CharacterController))]
 [RequireComponent(typeof(EnemyHealth))]
-public class EnemyChaser : MonoBehaviour
+public class EnemyChaser : MonoBehaviour, IEncounterEnemy
 {
     public enum State { Idle, Chasing, Stunned, Dead }
 
@@ -38,6 +38,11 @@ public class EnemyChaser : MonoBehaviour
     [SerializeField, Range(0f, 3f)] private float overheadHeight = 0.4f;
     [SerializeField, Range(-80f, -5f)] private float gravity = -25f;
 
+    [Header("Encounter")]
+    [Tooltip("Start powered down: stands still, ignores the player and deals no contact damage until WakeUp() " +
+             "is called (by an EncounterController) or it is hit.")]
+    [SerializeField] private bool startDormant = false;
+
     [Header("Knockback (when this enemy is hit)")]
     [SerializeField] private KnockbackMotion knockback = new KnockbackMotion();
 
@@ -63,6 +68,14 @@ public class EnemyChaser : MonoBehaviour
 
     public State CurrentState => state;
     public Transform Target { get => target; set => target = value; }
+    /// <summary>True while powered down (see <see cref="startDormant"/>).</summary>
+    public bool IsDormant => dormant;
+    /// <summary>Current walking speed on the ground plane (m/s), e.g. for footstep sounds.</summary>
+    public float GroundSpeed => new Vector3(planarVelocity.x, 0f, planarVelocity.z).magnitude;
+    public bool IsGrounded => controller != null && controller.isGrounded;
+
+    private bool dormant;
+    private bool alerted;
 
     private CharacterController controller;
     private EnemyHealth health;
@@ -73,6 +86,8 @@ public class EnemyChaser : MonoBehaviour
     private Vector3 baseScale;
     private Vector3 modelBasePosition;
     private Quaternion modelBaseRotation;
+    private Vector3 spawnPosition;
+    private Quaternion spawnRotation;
 
     private void Awake()
     {
@@ -80,6 +95,8 @@ public class EnemyChaser : MonoBehaviour
         health = GetComponent<EnemyHealth>();
         if (animator == null) animator = GetComponentInChildren<Animator>();
         baseScale = transform.localScale;
+        spawnPosition = transform.position;
+        spawnRotation = transform.rotation;
         if (model == null && animator != null) model = animator.transform;
         if (model != null)
         {
@@ -92,6 +109,22 @@ public class EnemyChaser : MonoBehaviour
             if (player != null) target = player.transform;
         }
         if (target != null) targetHealth = target.GetComponentInParent<IDamageable>();
+
+        dormant = startDormant;
+        if (dormant) SetDamageSourcesEnabled(false); // a powered-down robot doesn't hurt on contact
+    }
+
+    /// <summary>
+    /// Powers the enemy up (encounter start). <paramref name="alert"/>: it knows where the target is and chases
+    /// it at any distance instead of waiting for it to come within detection range.
+    /// </summary>
+    public void WakeUp(bool alert = true)
+    {
+        if (state == State.Dead) return;
+        if (alert) alerted = true;
+        if (!dormant) return;
+        dormant = false;
+        SetDamageSourcesEnabled(true);
     }
 
     private void OnEnable()
@@ -108,6 +141,7 @@ public class EnemyChaser : MonoBehaviour
 
     private void OnDamaged(DamageInfo info, float healthAfter)
     {
+        if (dormant && healthAfter > 0f) WakeUp(); // hitting a powered-down robot wakes it
         float up = knockback.Apply(info, transform);
         if (up > 0f) verticalVelocity = Mathf.Max(verticalVelocity, up);
         if (knockback.IsStunned && state != State.Dead) state = State.Stunned;
@@ -174,9 +208,10 @@ public class EnemyChaser : MonoBehaviour
         // Stay stunned while the knockback timer runs, and until a launched enemy lands again.
         if (knockback.IsStunned || (state == State.Stunned && !controller.isGrounded)) { state = State.Stunned; return; }
 
-        bool targetValid = target != null && target.gameObject.activeInHierarchy
+        bool targetValid = !dormant && target != null && target.gameObject.activeInHierarchy
                            && (targetHealth == null || !targetHealth.IsDead);
         if (!targetValid) { state = State.Idle; return; }
+        if (alerted) { state = State.Chasing; return; } // woken by an encounter: hunts at any range
 
         Vector3 offset = target.position - transform.position;
         offset.y = 0f;
@@ -239,8 +274,23 @@ public class EnemyChaser : MonoBehaviour
         transform.localScale = baseScale;
         SetFlip(0f);
         state = State.Idle;
-        SetDamageSourcesEnabled(true);
+        SetDamageSourcesEnabled(!dormant);
         gameObject.SetActive(true);
+    }
+
+    /// <summary>
+    /// Puts the enemy back exactly as the level started it: spawn position and facing, full health, powered down
+    /// again if it started dormant, not alerted (an encounter reset after the player respawns).
+    /// </summary>
+    public void ResetToSpawn()
+    {
+        dormant = startDormant;
+        alerted = false;
+        bool ccWasEnabled = controller.enabled;
+        controller.enabled = false; // a CharacterController overrides transform writes while enabled
+        transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+        controller.enabled = ccWasEnabled;
+        ResetEnemy();
     }
 
     private void OnValidate()

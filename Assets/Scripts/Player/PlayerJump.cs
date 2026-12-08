@@ -87,6 +87,15 @@ public class PlayerJump : MonoBehaviour
         return VerticalVelocity;
     }
 
+    /// <summary>Respawn: no vertical speed, not jumping, no coyote or buffered jump carried over.</summary>
+    public void ResetVertical()
+    {
+        VerticalVelocity = 0f;
+        IsJumping = false;
+        JumpedThisFrame = false;
+        lastGroundedTime = float.NegativeInfinity;
+    }
+
     /// <summary>Called when the character hits a ceiling.</summary>
     public void CancelUpwardVelocity()
     {

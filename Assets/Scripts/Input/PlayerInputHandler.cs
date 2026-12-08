@@ -2,15 +2,21 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Single source of player input. Collects keyboard/mouse/gamepad (via the Input System)
+/// Single source of player input. Collects keyboard/mouse/gamepad/joystick (via the Input System)
 /// and touch controls (via <see cref="MobileInputUI"/>) and exposes one device-agnostic interface.
 /// Gameplay scripts read ONLY from this component and never poll devices themselves.
 /// Runs early so every gameplay script sees the same values for the current frame.
+///
+/// Two independent gates switch gameplay input off: <see cref="SetInputEnabled"/> (death) and
+/// <see cref="SetPaused"/> (any menu). <see cref="PausePressed"/> and <see cref="MenuBackPressed"/>
+/// are read every frame regardless, so menus can always be opened and closed.
 /// </summary>
 [DefaultExecutionOrder(-100)]
 public class PlayerInputHandler : MonoBehaviour
 {
     public enum MobileControlsMode { Auto, ForceOn, ForceOff }
+    /// <summary>Which kind of device the player used last (for on-screen prompts).</summary>
+    public enum InputScheme { KeyboardMouse, Gamepad, Touch }
 
     [Header("Platform")]
     [Tooltip("Auto: touch controls are shown only on mobile builds (and in the Device Simulator). " +
@@ -37,7 +43,8 @@ public class PlayerInputHandler : MonoBehaviour
     [Header("Cursor (PC)")]
     [Tooltip("Lock and hide the cursor when play starts (PC only).")]
     [SerializeField] private bool lockCursorOnStart = true;
-    [Tooltip("After Escape unlocks the cursor, clicking in the game view locks it again.")]
+    [Tooltip("If the cursor gets unlocked outside a menu (Escape in a scene without a pause menu, or the " +
+             "window lost focus), clicking in the game view locks it again.")]
     [SerializeField] private bool relockCursorOnClick = true;
 
     // ---- Shared, device-agnostic interface ----
@@ -55,24 +62,52 @@ public class PlayerInputHandler : MonoBehaviour
     public bool SprintHeld { get; private set; }
     /// <summary>True only on the frame the attack input went down (mouse, key, gamepad or touch).</summary>
     public bool AttackPressed { get; private set; }
+    /// <summary>True while the attack input is held (used for continuous fire in Gun mode).</summary>
+    public bool AttackHeld { get; private set; }
+    /// <summary>
+    /// True only on the frame the combat-mode switch went down: right mouse button (while the cursor is locked),
+    /// gamepad Y (North) or the touch MODE button.
+    /// </summary>
+    public bool SwitchModePressed { get; private set; }
+    /// <summary>
+    /// True only on the frame a pause input went down: Escape (also the Android back button), gamepad Start,
+    /// joystick Start or the touch pause button. Read every frame, even while dead or paused.
+    /// </summary>
+    public bool PausePressed { get; private set; }
+    /// <summary>
+    /// True only on the frame a menu "back" input went down: gamepad B (East) or joystick B.
+    /// Escape is reported through <see cref="PausePressed"/>; menus treat both as "back". Read every frame.
+    /// </summary>
+    public bool MenuBackPressed { get; private set; }
 
     public bool MobileControlsActive { get; private set; }
+    /// <summary>Device family that produced the most recent gameplay input. Starts as Touch on mobile, else KeyboardMouse.</summary>
+    public InputScheme ActiveScheme { get; private set; }
+    /// <summary>Raised when <see cref="ActiveScheme"/> changes.</summary>
+    public event System.Action<InputScheme> SchemeChanged;
 
     private InputAction moveAction;
     private InputAction mouseLookAction;
     private InputAction stickLookAction;
     private InputAction jumpAction;
     private InputAction sprintAction;
-    private InputAction attackAction;      // keyboard / gamepad
+    private InputAction attackAction;      // keyboard / gamepad / joystick
     private InputAction attackMouseAction; // only counts while the cursor is locked (PC)
-    private InputAction unlockCursorAction;
+    private InputAction switchModeAction;      // gamepad
+    private InputAction switchModeMouseAction; // only counts while the cursor is locked (PC)
+    private InputAction pauseAction;
+    private InputAction menuBackAction;
     private InputAction relockCursorAction;
 
     private MobileControlsMode appliedMode;
     private bool appliedModeValid;
     private bool inputEnabled = true;
+    private bool paused;
+    private bool suppressJumpUntilReleased;
 
     public bool InputEnabled => inputEnabled;
+    /// <summary>True while a menu has gameplay input gated off (see <see cref="SetPaused"/>).</summary>
+    public bool IsPaused => paused;
 
     /// <summary>
     /// Turns all player input on or off (e.g. on death or in menus). While off, every output is zero,
@@ -90,7 +125,33 @@ public class PlayerInputHandler : MonoBehaviour
         }
         else
         {
-            appliedModeValid = false; // re-applies cursor lock / touch UI for the platform
+            // Re-applies cursor lock / touch UI for the platform on the next Update. While paused,
+            // Update returns before that, so a menu keeps the cursor free until SetPaused(false).
+            appliedModeValid = false;
+        }
+    }
+
+    /// <summary>
+    /// Menu gate (pause, Game Over, results), independent of <see cref="SetInputEnabled"/> so neither can
+    /// undo the other: a dead player stays input-disabled after a menu closes. While paused every gameplay
+    /// output is zero, the cursor is free and the touch controls are hidden.
+    /// </summary>
+    public void SetPaused(bool value)
+    {
+        if (paused == value) return;
+        paused = value;
+        if (value)
+        {
+            ClearOutputs();
+            SetCursorLocked(false);
+            if (mobileInputUI != null) mobileInputUI.SetVisible(false);
+        }
+        else
+        {
+            // A menu button submitted with the jump button (gamepad A) may still be held: ignore it until released.
+            suppressJumpUntilReleased = true;
+            // Restore cursor lock / touch controls only if gameplay input is on (a dead player stays unlocked).
+            if (inputEnabled) ApplyPlatformMode();
         }
     }
 
@@ -106,21 +167,53 @@ public class PlayerInputHandler : MonoBehaviour
             .With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow")
             .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
         moveAction.AddBinding("<Gamepad>/leftStick");
+        moveAction.AddBinding("<Gamepad>/dpad");
+        // Joystick = generic HID / SDL devices that Unity does not map as a Gamepad (for example the
+        // GameSir Nova Lite over Bluetooth). Bindings to controls a device lacks simply never resolve.
+        moveAction.AddBinding("<Joystick>/stick", processors: "stickDeadzone(min=0.2,max=0.925)");
+        moveAction.AddBinding("<Joystick>/hat");
 
         mouseLookAction = new InputAction("MouseLook", InputActionType.Value, "<Mouse>/delta", expectedControlType: "Vector2");
         stickLookAction = new InputAction("StickLook", InputActionType.Value, "<Gamepad>/rightStick", expectedControlType: "Vector2");
+        // SDL joysticks put the right stick on rotateX / rotateY; raw Y is negative when pushed up, so "Up"
+        // inverts it. Each part is clamped to 0..1 and the composite runs in Analog mode (2), matching
+        // <Gamepad>/rightStick (x = right, y = up).
+        stickLookAction.AddCompositeBinding("2DVector(mode=2)")
+            .With("Up", "<Joystick>/rotateY", processors: "axisDeadzone(min=0.2),invert,clamp(min=0,max=1)")
+            .With("Down", "<Joystick>/rotateY", processors: "axisDeadzone(min=0.2),clamp(min=0,max=1)")
+            .With("Left", "<Joystick>/rotateX", processors: "axisDeadzone(min=0.2),invert,clamp(min=0,max=1)")
+            .With("Right", "<Joystick>/rotateX", processors: "axisDeadzone(min=0.2),clamp(min=0,max=1)");
+        // HID gamepads in "Android / D-input" mode put the right stick on Z (x) and Rz (y); raw Rz is
+        // negative when pushed up.
+        stickLookAction.AddCompositeBinding("2DVector(mode=2)")
+            .With("Up", "<Joystick>/rz", processors: "invert,clamp(min=0,max=1)")
+            .With("Down", "<Joystick>/rz", processors: "clamp(min=0,max=1)")
+            .With("Left", "<Joystick>/z", processors: "invert,clamp(min=0,max=1)")
+            .With("Right", "<Joystick>/z", processors: "clamp(min=0,max=1)");
 
+        // HID gamepad buttons (Android HID convention, not yet confirmed on the owner's pad):
+        // trigger = A, button2 = B, button4 = X (left face), button12 = Start, button14 = L3.
         jumpAction = new InputAction("Jump", InputActionType.Button, "<Keyboard>/space");
         jumpAction.AddBinding("<Gamepad>/buttonSouth");
+        jumpAction.AddBinding("<Joystick>/trigger");
 
         sprintAction = new InputAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
         sprintAction.AddBinding("<Gamepad>/leftStickPress");
+        sprintAction.AddBinding("<Joystick>/button14");
 
         attackAction = new InputAction("Attack", InputActionType.Button, "<Keyboard>/j");
         attackAction.AddBinding("<Gamepad>/buttonWest");
+        attackAction.AddBinding("<Joystick>/button4");
         attackMouseAction = new InputAction("AttackMouse", InputActionType.Button, "<Mouse>/leftButton");
+        switchModeAction = new InputAction("SwitchMode", InputActionType.Button, "<Gamepad>/buttonNorth");
+        switchModeMouseAction = new InputAction("SwitchModeMouse", InputActionType.Button, "<Mouse>/rightButton");
 
-        unlockCursorAction = new InputAction("UnlockCursor", InputActionType.Button, "<Keyboard>/escape");
+        // Escape also covers the Android back button (it arrives as <Keyboard>/escape).
+        pauseAction = new InputAction("Pause", InputActionType.Button, "<Keyboard>/escape");
+        pauseAction.AddBinding("<Gamepad>/start");
+        pauseAction.AddBinding("<Joystick>/button12");
+        menuBackAction = new InputAction("MenuBack", InputActionType.Button, "<Gamepad>/buttonEast");
+        menuBackAction.AddBinding("<Joystick>/button2");
         relockCursorAction = new InputAction("RelockCursor", InputActionType.Button, "<Mouse>/leftButton");
     }
 
@@ -133,7 +226,10 @@ public class PlayerInputHandler : MonoBehaviour
         sprintAction.Enable();
         attackAction.Enable();
         attackMouseAction.Enable();
-        unlockCursorAction.Enable();
+        switchModeAction.Enable();
+        switchModeMouseAction.Enable();
+        pauseAction.Enable();
+        menuBackAction.Enable();
         relockCursorAction.Enable();
         appliedModeValid = false;
     }
@@ -147,9 +243,13 @@ public class PlayerInputHandler : MonoBehaviour
         sprintAction.Disable();
         attackAction.Disable();
         attackMouseAction.Disable();
-        unlockCursorAction.Disable();
+        switchModeAction.Disable();
+        switchModeMouseAction.Disable();
+        pauseAction.Disable();
+        menuBackAction.Disable();
         relockCursorAction.Disable();
         ClearOutputs();
+        PausePressed = MenuBackPressed = false;
     }
 
     private void OnDestroy()
@@ -161,7 +261,10 @@ public class PlayerInputHandler : MonoBehaviour
         sprintAction?.Dispose();
         attackAction?.Dispose();
         attackMouseAction?.Dispose();
-        unlockCursorAction?.Dispose();
+        switchModeAction?.Dispose();
+        switchModeMouseAction?.Dispose();
+        pauseAction?.Dispose();
+        menuBackAction?.Dispose();
         relockCursorAction?.Dispose();
     }
 
@@ -172,7 +275,16 @@ public class PlayerInputHandler : MonoBehaviour
 
     private void Update()
     {
-        if (!inputEnabled)
+        // Menu inputs are read before any early return: they must work while dead and while paused.
+        bool pause = pauseAction.WasPressedThisFrame();
+        if (MobileControlsActive && mobileInputUI != null) pause |= mobileInputUI.ConsumePause();
+        PausePressed = pause;
+        MenuBackPressed = menuBackAction.WasPressedThisFrame();
+        // A pause press always frees the PC cursor. In a scene with a pause menu the menu opens on the same
+        // press; in a scene without one this keeps the old "Escape unlocks the cursor" behaviour.
+        if (PausePressed && !MobileControlsActive) SetCursorLocked(false);
+
+        if (paused || !inputEnabled)
         {
             ClearOutputs();
             return;
@@ -225,6 +337,13 @@ public class PlayerInputHandler : MonoBehaviour
             held |= touchJump.Held;
             released |= touchJump.Released;
         }
+        // After a menu closes, a jump button still held from submitting the menu (gamepad A) does nothing
+        // until it is released, so resuming never makes the player jump.
+        if (suppressJumpUntilReleased)
+        {
+            if (held) pressed = held = released = false;
+            else suppressJumpUntilReleased = false;
+        }
         JumpPressed = pressed;
         JumpHeld = held;
         JumpReleased = released && !held; // only "released" once no device is still holding it
@@ -237,6 +356,36 @@ public class PlayerInputHandler : MonoBehaviour
         if (!useMobile && cursorWasLocked) attack |= attackMouseAction.WasPressedThisFrame();
         if (useMobile) attack |= mobileInputUI.ConsumeAttack();
         AttackPressed = attack;
+        bool attackHeld = attackAction.IsPressed();
+        if (!useMobile && cursorWasLocked) attackHeld |= attackMouseAction.IsPressed();
+        if (useMobile) attackHeld |= mobileInputUI.AttackHeld;
+        AttackHeld = attackHeld || attack;
+
+        // ---- Combat mode switch (edge flag valid for exactly one frame) ----
+        bool switchMode = switchModeAction.WasPressedThisFrame();
+        if (!useMobile && cursorWasLocked) switchMode |= switchModeMouseAction.WasPressedThisFrame();
+        if (useMobile) switchMode |= mobileInputUI.ConsumeWeaponSwitch();
+        SwitchModePressed = switchMode;
+
+        UpdateScheme(useMobile, move, cursorWasLocked);
+    }
+
+    /// <summary>Works out which device family is in use from the controls that are actuated this frame.</summary>
+    private void UpdateScheme(bool useMobile, Vector2 rawMove, bool cursorLocked)
+    {
+        InputScheme scheme = ActiveScheme;
+        InputControl control = moveAction.activeControl ?? jumpAction.activeControl ?? attackAction.activeControl
+                               ?? sprintAction.activeControl ?? stickLookAction.activeControl ?? switchModeAction.activeControl;
+        if (control != null)
+            scheme = control.device is Gamepad || control.device is Joystick ? InputScheme.Gamepad : InputScheme.KeyboardMouse;
+        else if (!useMobile && cursorLocked && mouseLookAction.ReadValue<Vector2>().sqrMagnitude > 0.01f)
+            scheme = InputScheme.KeyboardMouse;
+        else if (useMobile && (mobileInputUI.MoveInput.sqrMagnitude > 0.01f || JumpHeld || AttackPressed || SprintHeld))
+            scheme = InputScheme.Touch;
+
+        if (scheme == ActiveScheme) return;
+        ActiveScheme = scheme;
+        SchemeChanged?.Invoke(scheme);
     }
 
     private void ApplyPlatformMode()
@@ -254,6 +403,11 @@ public class PlayerInputHandler : MonoBehaviour
 
         if (mobileInputUI != null)
             mobileInputUI.SetVisible(MobileControlsActive);
+        if (MobileControlsActive && ActiveScheme == InputScheme.KeyboardMouse)
+        {
+            ActiveScheme = InputScheme.Touch; // default on mobile until a gamepad or keyboard is used
+            SchemeChanged?.Invoke(ActiveScheme);
+        }
 
         if (MobileControlsActive)
             SetCursorLocked(false);
@@ -263,12 +417,10 @@ public class PlayerInputHandler : MonoBehaviour
 
     private void UpdateCursor()
     {
-        if (MobileControlsActive) return;
+        if (MobileControlsActive || PausePressed) return;
 
-        if (unlockCursorAction.WasPressedThisFrame())
-            SetCursorLocked(false);
-        else if (relockCursorOnClick && Cursor.lockState != CursorLockMode.Locked
-                 && relockCursorAction.WasPressedThisFrame())
+        if (relockCursorOnClick && Cursor.lockState != CursorLockMode.Locked
+            && relockCursorAction.WasPressedThisFrame())
             SetCursorLocked(true);
     }
 
@@ -287,6 +439,6 @@ public class PlayerInputHandler : MonoBehaviour
     {
         MoveInput = Vector2.zero;
         CameraInput = Vector2.zero;
-        JumpPressed = JumpHeld = JumpReleased = SprintHeld = AttackPressed = false;
+        JumpPressed = JumpHeld = JumpReleased = SprintHeld = AttackPressed = AttackHeld = SwitchModePressed = false;
     }
 }

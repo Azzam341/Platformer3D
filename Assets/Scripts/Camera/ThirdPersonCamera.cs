@@ -37,7 +37,18 @@ public class ThirdPersonCamera : MonoBehaviour
     [Tooltip("Global multiplier for every shake request (0 = shake disabled).")]
     [SerializeField, Range(0f, 2f)] private float shakeScale = 1f;
 
+    [Header("Aim view (Gun mode)")]
+    [Tooltip("Extra focus offset while aiming (x = to the right of the view, y = up): the camera moves over the right " +
+             "shoulder and a little higher, so the crosshair isn't covered by the character.")]
+    [SerializeField] private Vector3 aimOffset = new Vector3(0.55f, 0.5f, 0f);
+    [Tooltip("Camera distance while aiming.")]
+    [SerializeField, Range(1f, 15f)] private float aimDistance = 4.3f;
+
     public float Yaw => yaw;
+    private float aimBlend;
+
+    /// <summary>0 = normal view, 1 = aim view (set every frame by PlayerWeaponMode while the gun is out).</summary>
+    public void SetAimBlend(float blend) => aimBlend = Mathf.Clamp01(blend);
 
     private float yaw, pitch;
     private float smoothYaw, smoothPitch, yawVelocity, pitchVelocity;
@@ -58,6 +69,18 @@ public class ThirdPersonCamera : MonoBehaviour
         shakeAmplitude = amplitude;
         shakeDuration = shakeTimeLeft = duration;
         shakeSeed = Random.value * 100f;
+    }
+
+    /// <summary>Puts the camera straight behind the target at the starting pitch, without smoothing (respawn).</summary>
+    public void SnapBehindTarget()
+    {
+        if (target == null) return;
+        yaw = smoothYaw = target.eulerAngles.y;
+        pitch = smoothPitch = startPitch;
+        yawVelocity = pitchVelocity = 0f;
+        focus = target.position + targetOffset;
+        focusVelocity = Vector3.zero;
+        shakeTimeLeft = 0f;
     }
 
     private float CurrentShakeAmplitude() =>
@@ -99,13 +122,14 @@ public class ThirdPersonCamera : MonoBehaviour
         }
 
         Vector3 desiredFocus = target.position + targetOffset;
+        if (aimBlend > 0f) desiredFocus += ResolveAimOffset(desiredFocus, Quaternion.Euler(0f, smoothYaw, 0f) * new Vector3(aimOffset.x, aimOffset.y, 0f) * aimBlend);
         focus = followSmoothTime > 0f
             ? Vector3.SmoothDamp(focus, desiredFocus, ref focusVelocity, followSmoothTime, Mathf.Infinity, dt)
             : desiredFocus;
 
         Quaternion rotation = Quaternion.Euler(smoothPitch, smoothYaw, 0f);
         Vector3 back = rotation * Vector3.back;
-        float actualDistance = ResolveCollision(focus, back, distance);
+        float actualDistance = ResolveCollision(focus, back, Mathf.Lerp(distance, aimDistance, aimBlend));
 
         Vector3 position = focus + back * actualDistance;
         ApplyShake(ref position, ref rotation, dt);
@@ -126,6 +150,22 @@ public class ThirdPersonCamera : MonoBehaviour
 
         position += rotation * new Vector3(x, y, 0f) * strength;
         rotation *= Quaternion.Euler(-y * strength * shakeRotation, x * strength * shakeRotation, r * strength * shakeRotation);
+    }
+
+    /// <summary>Shortens the shoulder offset if a wall is in the way, so the camera never ends up inside it.</summary>
+    private Vector3 ResolveAimOffset(Vector3 from, Vector3 offset)
+    {
+        float length = offset.magnitude;
+        if (length < 1e-4f) return offset;
+        Vector3 dir = offset / length;
+        int count = Physics.SphereCastNonAlloc(from, collisionRadius, dir, hits, length, collisionMask, QueryTriggerInteraction.Ignore);
+        float closest = length;
+        for (int i = 0; i < count; i++)
+        {
+            if (hits[i].transform.IsChildOf(target.root)) continue;
+            if (hits[i].distance > 0f && hits[i].distance < closest) closest = hits[i].distance;
+        }
+        return dir * Mathf.Max(0f, closest - 0.05f);
     }
 
     private float ResolveCollision(Vector3 origin, Vector3 direction, float maxDistance)

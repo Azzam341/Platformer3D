@@ -1,0 +1,79 @@
+using UnityEngine;
+
+/// <summary>
+/// Catches anything that falls into a pit. The player is put back on <see cref="respawnPoint"/> (optionally taking
+/// damage - a fixed amount and/or a percentage of max health - that can never be lethal); an enemy that falls in is killed, so an encounter can't be left
+/// waiting for a robot that can no longer reach the player. Use one zone per pit, each with its own respawn point,
+/// plus a large one far below the level as a last safety net.
+/// A kinematic Rigidbody is expected on the same object so CharacterController entry always raises trigger events.
+/// </summary>
+[RequireComponent(typeof(BoxCollider))]
+public class FallRecoveryZone : MonoBehaviour
+{
+    [Tooltip("Where the player is put back (position and facing).")]
+    [SerializeField] private Transform respawnPoint;
+    [Tooltip("Damage for falling. Never lethal: the player is always left with at least 1 health.")]
+    [SerializeField, Min(0f)] private float fallDamage = 0f;
+    [Tooltip("Extra damage for falling, as a percentage of the player's max health (10 = 10%). Never lethal either.")]
+    [SerializeField, Range(0f, 100f)] private float fallDamagePercent = 0f;
+    [Tooltip("Kill enemies that fall into this zone.")]
+    [SerializeField] private bool killEnemies = true;
+
+    private void Awake()
+    {
+        var box = GetComponent<BoxCollider>();
+        if (!box.isTrigger)
+        {
+            Debug.LogWarning($"{name}: FallRecoveryZone collider must be a trigger; fixing at runtime.", this);
+            box.isTrigger = true;
+        }
+        if (respawnPoint == null) Debug.LogError($"{name}: no respawn point assigned.", this);
+    }
+
+    private void OnTriggerEnter(Collider other) => Handle(other);
+    // Stay as well: an enemy still in its invulnerability window when it entered is caught on a later frame.
+    private void OnTriggerStay(Collider other) => Handle(other);
+
+    private void Handle(Collider other)
+    {
+        var player = other.GetComponentInParent<PlayerController>();
+        if (player != null)
+        {
+            RecoverPlayer(player);
+            return;
+        }
+        if (killEnemies && other.GetComponentInParent<EnemyHealth>() is EnemyHealth enemy && !enemy.IsDead)
+            enemy.TakeDamage(new DamageInfo(enemy.CurrentHealth, gameObject, other.transform.position));
+    }
+
+    private void RecoverPlayer(PlayerController player)
+    {
+        if (respawnPoint == null || player.IsDead) return;
+
+        float total = fallDamage + (player.Health != null ? player.Health.MaxHealth * fallDamagePercent / 100f : 0f);
+        if (total > 0f && player.Health != null && !player.Health.IsDead)
+        {
+            float damage = Mathf.Min(total, player.Health.CurrentHealth - 1f);
+            if (damage > 0f) player.Health.TakeDamage(new DamageInfo(damage, gameObject, player.transform.position));
+        }
+
+        // A CharacterController overrides transform writes while enabled.
+        var cc = player.GetComponent<CharacterController>();
+        bool wasEnabled = cc != null && cc.enabled;
+        if (cc != null) cc.enabled = false;
+        player.transform.SetPositionAndRotation(respawnPoint.position, Quaternion.Euler(0f, respawnPoint.eulerAngles.y, 0f));
+        if (cc != null) cc.enabled = wasEnabled;
+        player.Movement.ResetVelocity();
+    }
+
+    private void OnDrawGizmos()
+    {
+        var box = GetComponent<BoxCollider>();
+        if (box == null) return;
+        Gizmos.color = new Color(1f, 0.15f, 0.15f, 0.3f);
+        Gizmos.matrix = transform.localToWorldMatrix;
+        Gizmos.DrawWireCube(box.center, box.size);
+        Gizmos.matrix = Matrix4x4.identity;
+        if (respawnPoint != null) Gizmos.DrawLine(transform.position, respawnPoint.position);
+    }
+}

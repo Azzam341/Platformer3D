@@ -18,7 +18,8 @@ public struct MobileButtonFrame
 [RequireComponent(typeof(RectTransform))]
 public class MobileButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
 {
-    public enum Corner { BottomLeft, BottomRight }
+    // New corners are appended so existing serialized values keep their meaning.
+    public enum Corner { BottomLeft, BottomRight, TopLeft, TopRight }
 
     [Header("Layout (canvas units)")]
     [Tooltip("Apply size/position below to the RectTransform. Disable to lay the button out by hand.")]
@@ -69,10 +70,11 @@ public class MobileButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandle
     {
         if (!applyLayout) return;
         var rt = (RectTransform)transform;
-        bool right = anchorCorner == Corner.BottomRight;
-        rt.anchorMin = rt.anchorMax = right ? new Vector2(1f, 0f) : Vector2.zero;
+        bool right = anchorCorner == Corner.BottomRight || anchorCorner == Corner.TopRight;
+        bool top = anchorCorner == Corner.TopLeft || anchorCorner == Corner.TopRight;
+        rt.anchorMin = rt.anchorMax = new Vector2(right ? 1f : 0f, top ? 1f : 0f);
         rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = right ? new Vector2(-position.x, position.y) : position;
+        rt.anchoredPosition = new Vector2(right ? -position.x : position.x, top ? -position.y : position.y);
         rt.sizeDelta = Vector2.one * size;
     }
 

@@ -41,6 +41,8 @@ public abstract class Health : MonoBehaviour, IDamageable, IHealth
     /// <summary>(isInvulnerable, duration) — raised when I-frames start and end.</summary>
     public event Action<bool, float> InvulnerabilityChanged;
     public event Action Died;
+    /// <summary>Raised by <see cref="ResetHealth"/> (respawn / revive): alive again at full health.</summary>
+    public event Action Restored;
 
     protected virtual void Awake()
     {
@@ -82,12 +84,21 @@ public abstract class Health : MonoBehaviour, IDamageable, IHealth
         return healed;
     }
 
-    /// <summary>Hook for a future respawn system: full reset to living, vulnerable, full health.</summary>
+    /// <summary>Respawn / revive: full reset to living, vulnerable, full health.</summary>
     public void ResetHealth()
     {
         isDead = false;
         currentHealth = maxHealth;
         SetInvulnerable(false, 0f);
+        Restored?.Invoke();
+    }
+
+    /// <summary>Makes the character ignore damage for a while (for example just after a respawn).</summary>
+    public void GrantInvulnerability(float seconds)
+    {
+        if (isDead || seconds <= 0f) return;
+        if (isInvulnerable && invulnerableTimeLeft >= seconds) return;
+        SetInvulnerable(true, seconds);
     }
 
     private void Die()
