@@ -4,6 +4,7 @@ Usage: py -3.13 synth_sfx.py <output folder>          (all sounds)
        py -3.13 synth_sfx.py <output folder> gun      (only the blaster sounds: laser shot, laser impact, mode switch)
        py -3.13 synth_sfx.py <output folder> bat      (only the bat enemy: flap, screech, swoop, land, bite, hurt, death)
        py -3.13 synth_sfx.py <output folder> turret   (only the cannon turret: lock-on, fire, shell explosion, reload, hurt, death)
+       py -3.13 synth_sfx.py <output folder> forest   (ForestEscape ambience: river, wind, distant lab alarm, cave drone, cave ending swell)
 """
 import math, os, sys, wave
 import numpy as np
@@ -453,9 +454,77 @@ def turret_death():
     spark = bandpass(crackle(n, sweep(300, 5, n)), 3500, 1.0) * 0.6
     return finish(room(blast + boom + whine + spark, 0.1, 0.04), -1, drive=1.8, fade_out=0.1)
 
+# ------------------------------------------------------------------ forest escape level ambience
+def river_loop():
+    """Flowing water: low rushing noise + band-passed babble, slowly modulated. Seamless 6 s loop."""
+    loop_s, xf = 6.0, 0.6
+    n = int((loop_s + xf) * SR)
+    t = np.arange(n) / SR
+    rush = one_pole_lp(noise(n), 700) * 1.4
+    babble = bandpass(noise(n), 1400 + 500 * np.sin(2 * np.pi * 0.37 * t) + 300 * np.sin(2 * np.pi * 1.9 * t), 1.6)
+    babble *= 0.55 + 0.45 * np.abs(np.sin(2 * np.pi * 0.83 * t + 0.4 * np.sin(2 * np.pi * 3.1 * t)))
+    hiss = one_pole_hp(noise(n), 3000) * 0.08
+    x = rush * (0.85 + 0.15 * np.sin(2 * np.pi * 0.16 * t)) + babble * 0.9 + hiss
+    x = loopify(x, int(loop_s * SR), int(xf * SR))
+    return x / np.max(np.abs(x)) * 10 ** (-3 / 20)
+
+def forest_wind_loop():
+    """Soft wind through trees: low-passed noise swelling slowly, a leafy rustle on top. Seamless 8 s loop."""
+    loop_s, xf = 8.0, 1.0
+    n = int((loop_s + xf) * SR)
+    t = np.arange(n) / SR
+    gust = 0.55 + 0.45 * np.sin(2 * np.pi * 0.125 * t) * np.sin(2 * np.pi * 0.071 * t + 0.6)
+    wind = one_pole_lp(noise(n), 380 + 220 * gust) * gust * 1.6
+    rustle = bandpass(noise(n), 4200, 0.9) * (0.25 + 0.75 * gust ** 2) * 0.18
+    x = loopify(wind + rustle, int(loop_s * SR), int(xf * SR))
+    return x / np.max(np.abs(x)) * 10 ** (-5 / 20)
+
+def lab_alarm_loop():
+    """Distant facility siren: two-tone wail, muffled as if heard through the hillside. Seamless 2.4 s loop."""
+    loop_s, xf = 2.4, 0.2
+    n = int((loop_s + xf) * SR)
+    t = np.arange(n) / SR
+    f = 620 + 180 * np.sin(2 * np.pi * (1 / 2.4) * t)
+    x = osc_square(f, 0.5) * 0.4 + osc_sine(f * 2) * 0.3
+    x = one_pole_lp(x, 1200)
+    x = room(x, mix=0.35, size=0.06)
+    x = loopify(x, int(loop_s * SR), int(xf * SR))
+    return x / np.max(np.abs(x)) * 10 ** (-6 / 20)
+
+def cave_drone_loop():
+    """Cave breath: deep rumble, a hollow resonance and slow air movement. Seamless 7 s loop."""
+    loop_s, xf = 7.0, 0.8
+    n = int((loop_s + xf) * SR)
+    t = np.arange(n) / SR
+    rumble = one_pole_lp(noise(n), 120) * 3.0
+    hollow = bandpass(noise(n), 210 + 25 * np.sin(2 * np.pi * 0.14 * t), 6.0) * 0.9
+    air = bandpass(noise(n), 900, 0.8) * (0.3 + 0.7 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.143 * t))) * 0.25
+    tone = (np.sin(2 * np.pi * 55 * t) * 0.25 + np.sin(2 * np.pi * 82.5 * t) * 0.12) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.0714 * t))
+    x = loopify(rumble + hollow + air + tone, int(loop_s * SR), int(xf * SR))
+    return x / np.max(np.abs(x)) * 10 ** (-4 / 20)
+
+def cave_swell():
+    """Ending sting: a dark low swell that fades into the cave (pairs with the fade to black)."""
+    n = int(3.2 * SR)
+    t = np.arange(n) / SR
+    rise = np.linspace(0, 1, n) ** 1.6
+    x = np.zeros(n)
+    for i, f in enumerate([55.0, 82.41, 110.0, 130.81, 164.81]):
+        x += np.sin(2 * np.pi * f * t * (1 + 0.004 * i * t)) * (0.35 / (1 + i * 0.5))
+    x += one_pole_lp(noise(n), sweep(200, 900, n)) * 0.5
+    x *= rise * (1 - np.linspace(0, 1, n) ** 6)
+    return finish(room(x, mix=0.3, size=0.09), -2, fade_out=0.4)
+
 if __name__ == "__main__":
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
+    if len(sys.argv) > 2 and sys.argv[2] == "forest":
+        write(out, "river_loop", river_loop())
+        write(out, "forest_wind_loop", forest_wind_loop())
+        write(out, "lab_alarm_loop", lab_alarm_loop())
+        write(out, "cave_drone_loop", cave_drone_loop())
+        write(out, "cave_swell", cave_swell())
+        sys.exit(0)
     if len(sys.argv) > 2 and sys.argv[2] == "turret":
         write(out, "turret_lock", turret_lock())
         for v in range(2): write(out, f"turret_fire_{v + 1:02d}", turret_fire(v))

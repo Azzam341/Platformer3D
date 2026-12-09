@@ -38,6 +38,16 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
     [SerializeField, Range(0f, 3f)] private float overheadHeight = 0.4f;
     [SerializeField, Range(-80f, -5f)] private float gravity = -25f;
 
+    [Header("Ledges")]
+    [Tooltip("Stop at drops (river banks, cliff and island edges) instead of walking off them while chasing. " +
+             "Knockback can still push it over. Off by default (open arenas keep the original behaviour).")]
+    [SerializeField] private bool avoidLedges = false;
+    [Tooltip("How far ahead of its body it checks for ground (m).")]
+    [SerializeField, Range(0.1f, 2f)] private float ledgeProbeDistance = 0.6f;
+    [Tooltip("A drop deeper than this counts as a ledge (m). Keep it below the height of nearby rafts and steps " +
+             "it must not walk down onto.")]
+    [SerializeField, Range(0.1f, 3f)] private float maxStepDown = 0.45f;
+
     [Header("Encounter")]
     [Tooltip("Start powered down: stands still, ignores the player and deals no contact damage until WakeUp() " +
              "is called (by an EncounterController) or it is hit.")]
@@ -194,6 +204,15 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
             }
         }
 
+        if (avoidLedges && controller.isGrounded)
+        {
+            // Wait at the edge (still facing the target) rather than walking off it; also kill any leftover
+            // speed heading over the edge, so the smoothing below can't carry it off.
+            if (desired.sqrMagnitude > 1e-4f && LedgeAhead(desired.normalized)) desired = Vector3.zero;
+            Vector3 flat = new Vector3(planarVelocity.x, 0f, planarVelocity.z);
+            if (flat.sqrMagnitude > 1e-4f && LedgeAhead(flat.normalized)) planarVelocity = planarVelocityRef = Vector3.zero;
+        }
+
         planarVelocity = accelerationTime <= 0f
             ? desired
             : Vector3.SmoothDamp(planarVelocity, desired, ref planarVelocityRef, accelerationTime, Mathf.Infinity, dt);
@@ -219,6 +238,26 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
         bool chasing = state == State.Chasing || state == State.Stunned;
         float range = chasing ? Mathf.Max(loseRange, detectionRange) : detectionRange;
         state = sqr <= range * range ? State.Chasing : State.Idle;
+    }
+
+    private static readonly RaycastHit[] LedgeHits = new RaycastHit[8];
+
+    /// <summary>True when there is no ground within <see cref="maxStepDown"/> just ahead in <paramref name="direction"/>.</summary>
+    private bool LedgeAhead(Vector3 direction)
+    {
+        float scale = transform.lossyScale.x;
+        float reach = controller.radius * scale + ledgeProbeDistance;
+        Vector3 feet = transform.position + transform.rotation * (controller.center * scale) + Vector3.down * (controller.height * 0.5f * scale);
+        Vector3 origin = feet + direction * reach + Vector3.up * 0.5f;
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, LedgeHits, 0.5f + maxStepDown, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            var col = LedgeHits[i].collider;
+            if (col.transform.IsChildOf(transform)) continue;
+            if (col is CharacterController) continue; // another robot or the player is not ground
+            return false;
+        }
+        return true;
     }
 
     private void Move(Vector3 horizontal, float dt)

@@ -166,6 +166,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EncounterTrigger
   encounter: {fileID: 437502968}
+  requiredComplete: []
 --- !u!54 &126785
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -21897,6 +21898,8 @@ MonoBehaviour:
   shakeFrequency: 28
   shakeRotation: 6
   shakeScale: 1
+  aimOffset: {x: 0.55, y: 0.5, z: 0}
+  aimDistance: 4.3
 --- !u!1001 &332946408
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -28258,6 +28261,7 @@ MonoBehaviour:
   sprintButton: {fileID: 961161014}
   attackButton: {fileID: 1580467079}
   pauseButton: {fileID: 350378301}
+  weaponButton: {fileID: 0}
   sprintMode: 0
   cancelToggleWhenIdle: 1
   safeAreaRoot: {fileID: 362373966}
@@ -77298,7 +77302,7 @@ MonoBehaviour:
   respawnHold: 0.5
   respawnFadeIn: 0.5
   mainMenuScene: TitleScreen
-  nextLevelScene: 
+  nextLevelScene: ForestEscape
   gameOverDelay: 1.5
   victoryTitle: ESCAPED
   victorySubtitle: The robot broke out of the facility.
@@ -82501,6 +82505,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EncounterTrigger
   encounter: {fileID: 1576894649}
+  requiredComplete: []
 --- !u!54 &1141426362
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -85483,6 +85488,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EncounterTrigger
   encounter: {fileID: 2003650844}
+  requiredComplete: []
 --- !u!54 &1185212730
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -103718,6 +103724,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EncounterTrigger
   encounter: {fileID: 1156303982}
+  requiredComplete: []
 --- !u!54 &1413774318
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -143401,6 +143408,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EncounterTrigger
   encounter: {fileID: 607498429}
+  requiredComplete: []
 --- !u!54 &1865413151
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -158486,6 +158494,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EncounterTrigger
   encounter: {fileID: 1722275643}
+  requiredComplete: []
 --- !u!54 &2065657046
 Rigidbody:
   m_ObjectHideFlags: 0

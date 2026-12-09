@@ -1,0 +1,18 @@
+ForestEscape texture credits
+
+CC0 (public domain) assets from Poly Haven (https://polyhaven.com/license): free for any use, no attribution required; listed for the record.
+
+- forest_ground_04: https://polyhaven.com/a/forest_ground_04  (PBR texture set (2K: colour, OpenGL normal, packed mask built from AO/roughness/metal + height))
+- kloofendal_48d_partly_cloudy_puresky: https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky  (HDRI sky (4K .hdr))
+- leafy_grass: https://polyhaven.com/a/leafy_grass  (PBR texture set (2K: colour, OpenGL normal, packed mask built from AO/roughness/metal + height))
+- mossy_rock: https://polyhaven.com/a/mossy_rock  (PBR texture set (2K: colour, OpenGL normal, packed mask built from AO/roughness/metal + height))
+- pine_bark: https://polyhaven.com/a/pine_bark  (PBR texture set (2K: colour, OpenGL normal, packed mask built from AO/roughness/metal + height))
+- river_small_rocks: https://polyhaven.com/a/river_small_rocks  (PBR texture set (2K: colour, OpenGL normal, packed mask built from AO/roughness/metal + height))
+- rock_face_03: https://polyhaven.com/a/rock_face_03  (PBR texture set (2K: colour, OpenGL normal, packed mask built from AO/roughness/metal + height))
+
+- weathered_planks: https://polyhaven.com/a/weathered_planks  (PBR texture set (2K: colour, OpenGL normal, packed mask built from AO/roughness/metal + height))
+
+Not used any more and removed: sparse_grass (replaced by leafy_grass).
+
+Generated in this project (no licence needed): Textures/Generated/* (GrassBlades, GrassFlowers, WaterNormal, Rope, ChainLink, LogEndGrain, WaterfallStreaks) by Docs/tools/make_forest_textures.py, which also builds the *_mask_2k.png maps.
+Download record: polyhaven_manifest.json (source URLs and byte sizes).
