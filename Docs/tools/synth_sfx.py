@@ -5,6 +5,7 @@ Usage: py -3.13 synth_sfx.py <output folder>          (all sounds)
        py -3.13 synth_sfx.py <output folder> bat      (only the bat enemy: flap, screech, swoop, land, bite, hurt, death)
        py -3.13 synth_sfx.py <output folder> turret   (only the cannon turret: lock-on, fire, shell explosion, reload, hurt, death)
        py -3.13 synth_sfx.py <output folder> forest   (ForestEscape ambience: river, wind, distant lab alarm, cave drone, cave ending swell)
+       py -3.13 synth_sfx.py <output folder> story    (Chapter 01 intro comic: one clip per on-screen action, story_*.wav)
 """
 import math, os, sys, wave
 import numpy as np
@@ -515,9 +516,263 @@ def cave_swell():
     x *= rise * (1 - np.linspace(0, 1, n) ** 6)
     return finish(room(x, mix=0.3, size=0.09), -2, fade_out=0.4)
 
+# ------------------------------------------------------------------ chapter 01 intro comic (story)
+# One sound per on-screen action: every clip below is triggered by the same comic cue that shows its word or action.
+def _at(x, n, start):
+    """Adds x into a buffer of n samples at 'start' seconds (clipped to the buffer)."""
+    out = np.zeros(n); a = int(start * SR)
+    if a < n: out[a: a + len(x)] += x[: n - a]
+    return out
+
+def story_lab_hum_loop():
+    """Abandoned lab bed: low mains hum with harmonics, air-handler rumble and a faint electrical fizz. Seamless 6 s loop."""
+    loop_s, xf = 6.0, 0.6
+    n = int((loop_s + xf) * SR)
+    t = np.arange(n) / SR
+    hum = sum(np.sin(2 * np.pi * f * t) * a for f, a in [(50, 0.5), (100, 0.32), (150, 0.12), (200, 0.08), (300, 0.03)])
+    hum *= 0.8 + 0.2 * np.sin(2 * np.pi * (1 / 3.0) * t)
+    air = one_pole_lp(noise(n), 260) * 1.6 * (0.75 + 0.25 * np.sin(2 * np.pi * (1 / 6.0) * t + 1.0))
+    fizz = bandpass(crackle(n, 7.0, 0.0015), 4200, 1.0) * 0.12
+    x = loopify(hum * 0.5 + air + fizz, int(loop_s * SR), int(xf * SR))
+    return x / np.max(np.abs(x)) * 10 ** (-6 / 20)
+
+def story_light_tick():
+    """A containment-chamber light flicks on: relay tick and a short fluorescent buzz."""
+    n = int(0.32 * SR)
+    tick = one_pole_hp(noise(n), 2000) * env_exp(n, 0.004, 0.0003) * 0.9
+    buzz = osc_square(np.full(n, 100.0), 0.5) * 0.25 + osc_sine(np.full(n, 200.0)) * 0.2
+    buzz = bandpass(buzz, 1200, 1.0) * env_ad(n, 0.05, 2.0) * (0.6 + 0.4 * (rng.random(n) > 0.4))
+    return finish(tick + one_pole_lp(buzz, 5000) * 0.6, -10)
+
+def story_spark():
+    """Damaged machinery shorting out: violent crackle bursts with a high zap (ZZT!)."""
+    n = int(0.55 * SR)
+    t = np.arange(n) / SR
+    density = 900 * (np.exp(-t / 0.08) + 0.5 * np.exp(-((t - 0.25) / 0.04) ** 2))
+    crack = bandpass(crackle(n, density, 0.0012), 3200, 0.7)
+    zap = osc_saw(np.full(n, 140.0) + 60 * np.sin(2 * np.pi * 37 * t)) * (np.exp(-t / 0.05) + 0.6 * np.exp(-((t - 0.25) / 0.03) ** 2)) * 0.35
+    return finish(crack + one_pole_lp(zap, 6000), -3, drive=1.5)
+
+def story_eye_glow():
+    """The last robot's eyes light up: a soft rising power hum with a faint glassy shimmer."""
+    n = int(1.6 * SR)
+    t = np.arange(n) / SR
+    f = sweep(70, 210, n)
+    tone = osc_sine(f) * 0.6 + osc_sine(f * 2.01) * 0.25 + osc_sine(f * 3.0) * 0.1
+    shimmer = osc_sine(sweep(1800, 2600, n)) * 0.05 * (0.5 + 0.5 * np.sin(2 * np.pi * 7 * t))
+    env = np.clip(t / 0.9, 0, 1) ** 1.5 * np.clip((1.6 - t) / 0.5, 0, 1)
+    return finish((tone + shimmer) * env, -8, fade_out=0.05)
+
+def story_alarm_loop():
+    """Close facility klaxon: a harsh two-tone whoop in a metal hall. Seamless 1.6 s loop."""
+    loop_s, xf = 1.6, 0.1
+    n = int((loop_s + xf) * SR)
+    t = np.arange(n) / SR
+    ph = (t % 0.8) / 0.8
+    f = 520 + 360 * ph
+    x = osc_square(f, 0.5) * 0.45 + osc_saw(f * 1.5) * 0.2
+    x *= np.clip(ph / 0.05, 0, 1) * np.clip((1 - ph) / 0.08, 0, 1)
+    x = room(one_pole_lp(x, 2600), mix=0.3, size=0.05)
+    x = loopify(x, int(loop_s * SR), int(xf * SR))
+    return x / np.max(np.abs(x)) * 10 ** (-5 / 20)
+
+def story_warning_beep():
+    """Monitor warning: three hard electronic beeps (CONTAINMENT FAILURE)."""
+    n = int(0.75 * SR)
+    x = np.zeros(n)
+    for k in range(3):
+        m = int(0.14 * SR)
+        b = (osc_square(np.full(m, 1480.0), 0.5) * 0.5 + osc_sine(np.full(m, 740.0)) * 0.4) * env_ad(m, 0.02, 0.6)
+        x += _at(b, n, k * 0.22)
+    return finish(one_pole_lp(x, 6000), -6)
+
+def story_chamber_hiss():
+    """Containment chamber unseals: a heavy latch clunk, then a long pneumatic hiss (HSSSS)."""
+    n = int(1.3 * SR)
+    clunk = modal(int(0.3 * SR), 180, PLATE[:6], [0.08, 0.06, 0.05, 0.04, 0.03, 0.03], [1, .7, .5, .4, .3, .2]) * 0.7
+    clunk += thump(int(0.3 * SR), 110, 50, 0.05) * 0.8
+    m = int(1.1 * SR)
+    hiss = one_pole_hp(noise(m), 1800) * env_ad(m, 0.03, 1.4) * 0.55
+    hiss = bandpass(hiss, sweep(5500, 2500, m), 0.8) * 1.4
+    return finish(_at(clunk, n, 0.0) + _at(hiss, n, 0.12), -3, fade_out=0.08)
+
+def story_servo_whirr():
+    """First movement in years: a stiff servo spinning up and down (WHIRRR)."""
+    n = int(0.9 * SR)
+    t = np.arange(n) / SR
+    f = np.concatenate([sweep(90, 420, int(0.45 * SR)), sweep(420, 260, n - int(0.45 * SR))])
+    motor = osc_saw(f) * 0.5 + osc_square(f * 2, 0.3) * 0.2
+    motor = bandpass(motor, f * 3, 1.2) * 1.6
+    gears = bandpass(crackle(n, 120, 0.001), 2500, 1.0) * 0.3
+    env = np.clip(t / 0.05, 0, 1) * np.clip((0.9 - t) / 0.25, 0, 1)
+    return finish((motor + gears) * env, -6)
+
+def story_boots():
+    """Armed personnel approaching: four heavy boot steps on metal grating, with gear rattle."""
+    n = int(1.5 * SR)
+    x = np.zeros(n)
+    for k in range(4):
+        m = int(0.3 * SR)
+        step = thump(m, 120, 55, 0.04) * 0.9 + one_pole_lp(noise(m), 1800) * env_exp(m, 0.02, 0.001) * 0.6
+        step += modal(m, 700 + 40 * k, PLATE[:5], [0.05, 0.04, 0.03, 0.03, 0.02], [1, .6, .5, .3, .2]) * 0.15
+        rattle = bandpass(crackle(m, 300, 0.001), 3500, 1.0) * env_exp(m, 0.05, 0.01) * 0.25
+        x += _at(step + rattle, n, k * 0.34) * (0.75 + 0.25 * k / 3)
+    return finish(room(x, 0.2, 0.04), -4, fade_out=0.05)
+
+def story_door_slam():
+    """Reinforced security door slamming shut: a huge metal CLANG with a long ringing tail."""
+    n = int(1.8 * SR)
+    hit = thump(n, 90, 35, 0.18) * 1.0 + one_pole_lp(noise(n), 2500) * env_exp(n, 0.03, 0.0005) * 0.9
+    ring = modal(n, 240, PLATE, [0.9, 0.8, 0.7, 0.6, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25], [1, .8, .7, .6, .5, .45, .4, .3, .25, .2]) * 0.45
+    return finish(room(hit + ring, 0.3, 0.06), -1, drive=1.6, fade_out=0.2)
+
+def story_guard_fire():
+    """Lab personnel open fire: a rattling burst of sharp energy-rifle shots."""
+    n = int(0.9 * SR)
+    x = np.zeros(n)
+    for k in range(6):
+        m = int(0.12 * SR)
+        f = sweep(1900, 300, m)
+        shot = (osc_square(f, 0.4) * 0.4 + one_pole_hp(noise(m), 1500) * 0.6) * env_exp(m, 0.03, 0.0005)
+        x += _at(shot, n, k * 0.105 + rng.uniform(0, 0.01))
+    return finish(room(x, 0.2, 0.03), -2, drive=1.4)
+
+def story_explosion():
+    """The attack lands: a big blast, low rumble and falling debris (BOOM)."""
+    n = int(2.4 * SR)
+    blast = one_pole_lp(noise(n), sweep(7000, 200, n)) * env_exp(n, 0.3, 0.002) * 1.2
+    boom = thump(n, 62, 22, 0.6) * 1.2
+    debris = bandpass(crackle(n, sweep(600, 10, n), 0.004), 2200, 0.7) * 0.5
+    clatter = modal(n, 900, PLATE[:6], [0.2, 0.15, 0.1, 0.1, 0.08, 0.06], [1, .7, .5, .4, .3, .2]) * 0.1
+    return finish(room(blast + boom + debris + _at(clatter[: int(0.8 * SR)], n, 0.5), 0.15, 0.05), -0.5, drive=2.2, fade_out=0.3)
+
+def story_glass_crash():
+    """A reinforced window bursts: bright shatter, dozens of glass shards ringing and tinkling down (CRASH)."""
+    n = int(1.6 * SR)
+    burst = one_pole_hp(noise(n), 2500) * env_exp(n, 0.07, 0.0005) * 1.0
+    body = thump(n, 160, 70, 0.06) * 0.5
+    shards = np.zeros(n)
+    for k in range(70):
+        start = abs(rng.normal(0.02, 0.35)) if k > 10 else rng.uniform(0, 0.05)
+        m = int(rng.uniform(0.05, 0.25) * SR)
+        f0 = rng.uniform(2500, 7500)
+        ping = modal(m, f0, [1.0, 2.32, 4.25], [0.04, 0.025, 0.015], [1, .5, .3], detune=0.02)
+        shards += _at(ping * rng.uniform(0.15, 0.6) * (1.0 if start < 0.3 else 0.5), n, start)
+    return finish(burst + body + one_pole_lp(shards, 11000) * 0.8, -1, drive=1.3, fade_out=0.1)
+
+def story_robot_run():
+    """The robot sprinting down a metal corridor: quick light metallic footsteps (TAK TAK TAK)."""
+    n = int(1.4 * SR)
+    x = np.zeros(n)
+    for k in range(8):
+        m = int(0.1 * SR)
+        s = modal(m, 1400 + rng.uniform(-80, 80), PLATE[:5], [0.03, 0.025, 0.02, 0.015, 0.01], [1, .6, .4, .3, .2]) * 0.6
+        s += one_pole_hp(noise(m), 2500) * env_exp(m, 0.006, 0.0003) * 0.7 + thump(m, 180, 90, 0.015) * 0.5
+        x += _at(s, n, 0.05 + k * 0.16) * (0.8 + 0.2 * (k % 2))
+    return finish(room(x, 0.25, 0.035), -5)
+
+def story_forest_steps():
+    """Running through undergrowth: light steps crunching leaves and brushing ferns."""
+    n = int(1.4 * SR)
+    x = np.zeros(n)
+    for k in range(6):
+        m = int(0.2 * SR)
+        crunch = bandpass(crackle(m, 900, 0.0015), 2800, 0.8) * env_exp(m, 0.05, 0.005)
+        thud = thump(m, 110, 60, 0.03) * 0.4
+        x += _at(crunch + thud, n, 0.05 + k * 0.21)
+    brush = bandpass(noise(n), 3500, 0.7) * (0.4 + 0.6 * np.abs(np.sin(2 * np.pi * 1.2 * np.arange(n) / SR))) * 0.12
+    return finish(x + brush, -7, fade_out=0.08)
+
+def story_pursuer_scan():
+    """Something far behind in the trees: a deep mechanical drone and a slow scanning sweep."""
+    n = int(3.0 * SR)
+    t = np.arange(n) / SR
+    drone = one_pole_lp(osc_saw(np.full(n, 46.0) + 2 * np.sin(2 * np.pi * 0.3 * t)), 220) * 0.8
+    sweep_tone = osc_sine(700 + 400 * np.sin(2 * np.pi * 0.45 * t)) * 0.08 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.45 * t))
+    servo = bandpass(osc_saw(np.full(n, 160.0) + 40 * np.sin(2 * np.pi * 0.9 * t)), 900, 2.0) * 0.12
+    env = np.clip(t / 1.0, 0, 1) * np.clip((3.0 - t) / 1.0, 0, 1)
+    x = room((drone + sweep_tone + servo) * env, 0.4, 0.09)
+    return finish(one_pole_lp(x, 2500), -9, fade_out=0.2)
+
+def story_leaves_rustle():
+    """Vegetation pushed aside to uncover something beneath it."""
+    n = int(0.8 * SR)
+    t = np.arange(n) / SR
+    rustle = bandpass(noise(n), 3000 + 800 * np.sin(2 * np.pi * 3 * t), 0.7) * env_ad(n, 0.25, 1.8)
+    twigs = bandpass(crackle(n, 120, 0.001), 4000, 1.0) * 0.4
+    return finish(rustle + twigs, -9)
+
+def story_weapon_lift():
+    """The fallen robot's weapon is lifted: a scrape over debris and a light metal knock."""
+    n = int(0.7 * SR)
+    scrape = bandpass(noise(int(0.4 * SR)), sweep(1500, 3200, int(0.4 * SR)), 2.0) * env_ad(int(0.4 * SR), 0.3, 1.0) * 0.5
+    knock = modal(int(0.3 * SR), 1100, PLATE[:6], [0.06, 0.05, 0.04, 0.03, 0.02, 0.02], [1, .7, .5, .4, .3, .2]) * 0.5
+    return finish(_at(scrape, n, 0.0) + _at(knock, n, 0.38), -7)
+
+def story_weapon_click():
+    """The weapon's switch: a crisp double mechanical CLICK."""
+    n = int(0.3 * SR)
+    def click(m):
+        return one_pole_hp(noise(m), 3000) * env_exp(m, 0.003, 0.0002) + modal(m, 3200, [1.0, 1.7, 2.6], [0.012, 0.01, 0.008], [1, .6, .4]) * 0.4
+    m = int(0.08 * SR)
+    return finish(_at(click(m), n, 0.0) + _at(click(m) * 0.8, n, 0.06), -4)
+
+def story_weapon_powerup():
+    """The energy cell wakes: a rising electronic charge whine that settles into a hum."""
+    n = int(1.3 * SR)
+    t = np.arange(n) / SR
+    f = 180 + 1400 * (1 - np.exp(-t / 0.35))
+    whine = osc_sine(f) * 0.5 + osc_sine(f * 2) * 0.2 + osc_saw(f * 0.5) * 0.08
+    hum = osc_sine(np.full(n, 110.0)) * 0.2 * np.clip(t / 0.6, 0, 1)
+    sparkle = bandpass(crackle(n, sweep(50, 400, n), 0.001), 6000, 1.0) * 0.15
+    env = np.clip(t / 0.05, 0, 1) * np.clip((1.3 - t) / 0.4, 0, 1)
+    return finish((whine + hum + sparkle) * env, -5, fade_out=0.05)
+
+def story_first_shot():
+    """The first shot: the blaster's chirp made huge, with a crack and a rolling echo through the forest (BANG)."""
+    n = int(1.8 * SR)
+    m = int(0.35 * SR)
+    f = sweep(2600, 180, m)
+    zap = (osc_square(f, 0.35) * 0.5 + osc_saw(f * 0.5) * 0.4) * env_exp(m, 0.09, 0.0005)
+    crack = one_pole_hp(noise(n), 1200) * env_exp(n, 0.02, 0.0003) * 0.8
+    boom = thump(n, 85, 30, 0.22) * 0.9
+    x = _at(zap, n, 0.0) + crack + boom
+    tail = np.zeros(n)
+    for k, (d, g) in enumerate([(0.18, 0.35), (0.37, 0.22), (0.61, 0.12)]):
+        tail += _at(one_pole_lp(x[: int(0.4 * SR)], 1500) * g, n, d)
+    return finish(x + tail, -0.5, drive=1.8, fade_out=0.2)
+
+def story_sounds():
+    return [
+        ("story_lab_hum_loop", story_lab_hum_loop()),
+        ("story_light_tick", story_light_tick()),
+        ("story_spark", story_spark()),
+        ("story_eye_glow", story_eye_glow()),
+        ("story_alarm_loop", story_alarm_loop()),
+        ("story_warning_beep", story_warning_beep()),
+        ("story_chamber_hiss", story_chamber_hiss()),
+        ("story_servo_whirr", story_servo_whirr()),
+        ("story_boots", story_boots()),
+        ("story_door_slam", story_door_slam()),
+        ("story_guard_fire", story_guard_fire()),
+        ("story_explosion", story_explosion()),
+        ("story_glass_crash", story_glass_crash()),
+        ("story_robot_run", story_robot_run()),
+        ("story_forest_steps", story_forest_steps()),
+        ("story_pursuer_scan", story_pursuer_scan()),
+        ("story_leaves_rustle", story_leaves_rustle()),
+        ("story_weapon_lift", story_weapon_lift()),
+        ("story_weapon_click", story_weapon_click()),
+        ("story_weapon_powerup", story_weapon_powerup()),
+        ("story_first_shot", story_first_shot()),
+    ]
+
 if __name__ == "__main__":
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
+    if len(sys.argv) > 2 and sys.argv[2] == "story":
+        for name, x in story_sounds(): write(out, name, x)
+        sys.exit(0)
     if len(sys.argv) > 2 and sys.argv[2] == "forest":
         write(out, "river_loop", river_loop())
         write(out, "forest_wind_loop", forest_wind_loop())

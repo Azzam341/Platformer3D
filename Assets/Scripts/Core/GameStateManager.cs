@@ -160,6 +160,20 @@ public class GameStateManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Ends a cinematic that hands control back to the player (a story intro before gameplay): gameplay input
+    /// returns, pausing is allowed again and the level timer resumes. Ending cinematics (<see cref="EscapeEnding"/>)
+    /// never call this; they finish with <see cref="CompleteLevel"/>.
+    /// </summary>
+    public void EndCinematic()
+    {
+        if (!InCinematic) return;
+        InCinematic = false;
+        if (state != GameState.Playing) return;
+        if (stats != null) stats.Resume();
+        if (input != null) input.SetPaused(false);
+    }
+
+    /// <summary>
     /// Ends the level as a win (called by <see cref="LevelGoal"/>). Ignored if the player is dead or a
     /// menu is open. Returns true if the level was completed.
     /// </summary>

@@ -56,6 +56,11 @@ public class ThirdPersonCamera : MonoBehaviour
     private readonly RaycastHit[] hits = new RaycastHit[16];
     private float shakeAmplitude, shakeDuration, shakeTimeLeft, shakeSeed;
 
+    /// <summary>Player setting: multiplies the follow and aim distances (Settings > Gameplay > Camera distance).</summary>
+    public float DistanceScale { get; set; } = 1f;
+    /// <summary>Player setting: multiplies every shake (Settings > Gameplay > Camera shake; 0 = off).</summary>
+    public float UserShakeScale { get; set; } = 1f;
+
     /// <summary>
     /// Shakes the camera. Uses unscaled time, so it keeps playing during hitstop. A new request only
     /// replaces the current shake if it is stronger than what is left of it.
@@ -129,7 +134,7 @@ public class ThirdPersonCamera : MonoBehaviour
 
         Quaternion rotation = Quaternion.Euler(smoothPitch, smoothYaw, 0f);
         Vector3 back = rotation * Vector3.back;
-        float actualDistance = ResolveCollision(focus, back, Mathf.Lerp(distance, aimDistance, aimBlend));
+        float actualDistance = ResolveCollision(focus, back, Mathf.Lerp(distance, aimDistance, aimBlend) * DistanceScale);
 
         Vector3 position = focus + back * actualDistance;
         ApplyShake(ref position, ref rotation, dt);
@@ -142,7 +147,7 @@ public class ThirdPersonCamera : MonoBehaviour
         shakeTimeLeft = Mathf.Max(0f, shakeTimeLeft - dt);
 
         float k = shakeTimeLeft / shakeDuration;
-        float strength = shakeAmplitude * k * k * shakeScale; // quadratic decay: sharp hit, quick settle
+        float strength = shakeAmplitude * k * k * shakeScale * UserShakeScale; // quadratic decay: sharp hit, quick settle
         float t = (shakeDuration - shakeTimeLeft) * shakeFrequency;
         float x = Mathf.PerlinNoise(shakeSeed, t) * 2f - 1f;
         float y = Mathf.PerlinNoise(shakeSeed + 31.7f, t) * 2f - 1f;

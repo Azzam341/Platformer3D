@@ -375,6 +375,7 @@ public static partial class ForestEscapeBuilder
         gameSo.ApplyModifiedPropertiesWithoutUndo();
         report.AppendLine("  GameFlow/GameStateManager: nextLevelScene '' (last level for now), victoryTitle 'FOREST ESCAPED', victorySubtitle set");
         BuildCaveEnding(cave, lighting, game, e.Final, objective);
+        report.Append(Chapter01IntroBuilder.InstallIntoOpenScene(Chapter01IntroBuilder.Part2Forest)); // Chapter 01 story part 2 + gun as a story unlock
 
         // ---- Sky, sun, statics ----
         SkyAndSun(lighting);

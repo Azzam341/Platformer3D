@@ -2,9 +2,9 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Pause menu: Resume, Restart Level, Controls and Main Menu. Opens and closes with
+/// Pause menu: Resume, Restart Level, Controls, Settings and Main Menu. Opens and closes with
 /// <see cref="GameStateManager"/>'s Paused state; it never changes time or input itself.
-/// Escape / Start / B step back: confirmation → pause menu, controls → pause menu, pause menu → resume.
+/// Escape / Start / B step back: confirmation → pause menu, controls / settings → pause menu, pause menu → resume.
 /// Restart and Main Menu ask for confirmation because they discard progress in the level.
 /// </summary>
 public class PauseMenu : MonoBehaviour
@@ -23,6 +23,10 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] private Button controlsButton;
     [SerializeField] private Button mainMenuButton;
     [SerializeField] private Button controlsBackButton;
+
+    [Header("Settings (optional)")]
+    [SerializeField] private Button settingsButton;
+    [SerializeField] private SettingsMenu settingsMenu;
 
     [Header("Text")]
     [SerializeField] private string restartQuestion = "Restart this level?\nYour progress in this level will be lost.";
@@ -45,6 +49,8 @@ public class PauseMenu : MonoBehaviour
         AddListener(controlsButton, OpenControls);
         AddListener(mainMenuButton, OnMainMenu);
         AddListener(controlsBackButton, CloseControls);
+        AddListener(settingsButton, OpenSettings);
+        if (settingsMenu != null) settingsMenu.Closed += OnSettingsClosed;
     }
 
     private void OnDisable()
@@ -59,6 +65,8 @@ public class PauseMenu : MonoBehaviour
         RemoveListener(controlsButton, OpenControls);
         RemoveListener(mainMenuButton, OnMainMenu);
         RemoveListener(controlsBackButton, CloseControls);
+        RemoveListener(settingsButton, OpenSettings);
+        if (settingsMenu != null) settingsMenu.Closed -= OnSettingsClosed;
     }
 
     private void Start() => HideAll();
@@ -73,6 +81,7 @@ public class PauseMenu : MonoBehaviour
     {
         if (confirmDialog != null) confirmDialog.Close();
         if (controlsPanel != null) controlsPanel.Hide();
+        if (settingsMenu != null) settingsMenu.Hide();
         if (pausePanel != null) pausePanel.Hide();
     }
 
@@ -81,6 +90,7 @@ public class PauseMenu : MonoBehaviour
     {
         if (confirmDialog != null && confirmDialog.IsOpen) confirmDialog.Cancel();
         else if (controlsPanel != null && controlsPanel.IsVisible) CloseControls();
+        else if (settingsMenu != null && settingsMenu.IsOpen) settingsMenu.Back();
         else game.Resume();
     }
 
@@ -108,6 +118,18 @@ public class PauseMenu : MonoBehaviour
     {
         controlsPanel.Hide();
         pausePanel.Show(controlsButton);
+    }
+
+    private void OpenSettings()
+    {
+        if (settingsMenu == null) return;
+        pausePanel.Hide();
+        settingsMenu.Open();
+    }
+
+    private void OnSettingsClosed()
+    {
+        if (game != null && game.State == GameState.Paused) pausePanel.Show(settingsButton);
     }
 
     private static void AddListener(Button b, UnityEngine.Events.UnityAction a)

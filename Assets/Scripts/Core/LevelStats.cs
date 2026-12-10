@@ -70,8 +70,11 @@ public class LevelStats : MonoBehaviour
         if (running) elapsedTime += Time.deltaTime;
     }
 
-    /// <summary>Freezes the timer (level complete).</summary>
+    /// <summary>Freezes the timer (level complete, or a story intro before gameplay).</summary>
     public void Stop() => running = false;
+
+    /// <summary>Starts the timer again after <see cref="Stop"/> (a story intro has handed control to the player).</summary>
+    public void Resume() => running = true;
 
     // Measured from the health change, so a lethal hit counts only the health that was actually left.
     private void OnPlayerDamaged(DamageInfo info, float healthAfter)

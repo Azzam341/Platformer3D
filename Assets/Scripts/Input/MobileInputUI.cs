@@ -24,6 +24,13 @@ public class MobileInputUI : MonoBehaviour
     [Tooltip("Hold: sprint while the button is held. Toggle: tap to switch sprint on/off " +
              "(useful when the same thumb also drives the joystick).")]
     [SerializeField] private SprintMode sprintMode = SprintMode.Hold;
+
+    /// <summary>Player setting (Settings > Controls > Touch sprint): hold the button, or tap to toggle.</summary>
+    public SprintMode Sprint
+    {
+        get => sprintMode;
+        set { if (sprintMode == value) return; sprintMode = value; SetSprintToggle(false); }
+    }
     [Tooltip("Toggle mode only: sprint switches off automatically when the joystick is released.")]
     [SerializeField] private bool cancelToggleWhenIdle = true;
 

@@ -6,7 +6,9 @@ using UnityEngine;
 /// gameplay input is taken away (<see cref="GameStateManager.BeginCinematic"/>), the robot keeps drifting forward
 /// into the glow, the door lights flare up while the screen burns to white, and after a short hold the results
 /// screen opens (<see cref="GameStateManager.CompleteLevel"/>) on top of the white, with the level's
-/// "ESCAPED" text. Locked until every required encounter is complete; reaching it early shows feedback instead.
+/// "ESCAPED" text. With Continue To Next Level on, the story goes straight on instead: the next level loads
+/// (<see cref="GameStateManager.LoadNextLevel"/>) and its story intro picks up where this level ends.
+/// Locked until every required encounter is complete; reaching it early shows feedback instead.
 /// A kinematic Rigidbody is expected on the same object so CharacterController entry always raises trigger events.
 /// </summary>
 [RequireComponent(typeof(BoxCollider))]
@@ -36,6 +38,12 @@ public class EscapeEnding : MonoBehaviour
     [Tooltip("Direction of the drift (world). Usually the door's forward, out of the facility.")]
     [SerializeField] private Vector3 driftDirection = Vector3.forward;
     [SerializeField] private AudioSource swell;
+
+    [Header("After the ending")]
+    [Tooltip("Off: the results screen opens on the white (Next Level / Replay / Main Menu). On: no results screen, the " +
+             "next level loads straight away (a story chain: the lab's escape runs on into the forest's intro). Falls back " +
+             "to the results screen when the level has no next level.")]
+    [SerializeField] private bool continueToNextLevel;
 
     private bool started;
     private bool lockedShown;
@@ -103,7 +111,8 @@ public class EscapeEnding : MonoBehaviour
         }
         if (whiteout != null) whiteout.alpha = 1f;
         if (holdDuration > 0f) yield return new WaitForSeconds(holdDuration);
-        game.CompleteLevel();
+        if (continueToNextLevel && game.HasNextLevel) game.LoadNextLevel();
+        if (!SceneLoader.IsLoading) game.CompleteLevel(); // no next level, or it could not load: show the results
     }
 
     private void OnDrawGizmos()

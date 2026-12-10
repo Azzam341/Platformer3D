@@ -112,7 +112,11 @@ public class TutorialPrompts : MonoBehaviour
         }
     }
 
-    private void Start() => StartCoroutine(Run());
+    private void Start()
+    {
+        if (!GameSettings.Current.tutorialHints) return; // Settings > Gameplay > Tutorial hints
+        StartCoroutine(Run());
+    }
 
     private IEnumerator Run()
     {

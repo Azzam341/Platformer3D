@@ -5,13 +5,13 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 /// <summary>
-/// Builds an Android APK of the enabled Build Profile scenes to Builds/Android/Platformer3D.apk.
+/// Builds an Android APK of the enabled Build Profile scenes to Builds/Android/Unit06.apk.
 /// Menu: Build > Android APK. A summary is written next to the APK (build_result.txt).
 /// </summary>
 public static class AndroidBuilder
 {
     public const string OutputDir = "Builds/Android";
-    public const string ApkName = "Platformer3D.apk";
+    public const string ApkName = "Unit06.apk";
 
     [MenuItem("Build/Android APK")]
     public static void BuildApk()

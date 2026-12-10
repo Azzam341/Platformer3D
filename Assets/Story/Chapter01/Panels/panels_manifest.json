@@ -1,0 +1,467 @@
+{
+ "about": "Chapter 01 intro comic: one entry per illustration. The illustrations are staged with the game's own models in the game's own levels (Unity menu Platformer3D > Story > 4. Render Chapter 01 Panel Passes, Assets/Editor/Story/Chapter01PanelShots.cs) and inked/toned by Docs/tools/comic_stylize.py. 'scene' describes each picture; the prompts and reference sheets were prepared for AI generation, which was not available (Unity AI: no subscription). Status 'generated' protects an image from Docs/tools/make_story_art.py placeholders.",
+ "style": "Original manga-style comic panel illustration, bold black ink linework, dramatic chiaroscuro shadows, screentone halftone shading, cinematic perspective, high contrast, limited palette. No text, no letters, no numbers, no speech bubbles, no panel borders, no signature, no watermark.",
+ "protagonist": "the protagonist robot from the reference sheet: a small humanoid robot with a boxy rounded head like an old TV, a black screen face showing two white vertical rounded-rectangle eyes, a white block on top of the head, purple fin-shaped ear pieces, glossy crimson-red armour on chest, shoulders, upper arms, thighs and chunky boots, silver-grey joints and slim limbs. Keep its design, proportions and colours exactly as in the reference.",
+ "companion": "the destroyed companion robot from the companion reference: exactly the same robot model as the protagonist but with ochre-gold armour and blue ear pieces.",
+ "blaster": "the blaster from the reference: a compact sci-fi pistol with a white boxy body, red muzzle cap and red trim, black grip, a cyan power cell on top and cyan glowing rings around the barrel.",
+ "palettes": {
+  "lab": "cold blue, steel grey, black and white industrial light, with selective red warning light",
+  "alert": "near-black lab lit by flashing red warning lights, cold blue shadows",
+  "forest": "dark green, muted brown, deep shadows, small blue energy accents"
+ },
+ "panels": [
+  {
+   "id": "ch01_01_facility",
+   "aspect": "16:9",
+   "size": [
+    2048,
+    1152
+   ],
+   "palette": "lab",
+   "refs": [],
+   "title": "The facility",
+   "scene": "Establishing shot of a vast abandoned underground research facility seen from a high balcony: dark multi-level steel halls, catwalks, pipes and cables, most lights dead, a few emergency lights casting pools of cold white and red light, dust in the air.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_02_chambers",
+   "aspect": "21:9",
+   "size": [
+    2048,
+    878
+   ],
+   "palette": "lab",
+   "refs": [
+    "protagonist"
+   ],
+   "title": "Six chambers",
+   "scene": "Six tall cylindrical glass containment chambers standing in a row, evenly spaced across the whole width, each holding the dark silhouette of a small robot of the same model as the protagonist seen from the front, faces hidden in shadow, each with a faint rim light of a different colour; the sixth chamber on the far right holds the protagonist, dimly lit.",
+   "regions": {
+    "c1": [
+     0.083,
+     0.5
+    ],
+    "c2": [
+     0.25,
+     0.5
+    ],
+    "c3": [
+     0.417,
+     0.5
+    ],
+    "c4": [
+     0.583,
+     0.5
+    ],
+    "c5": [
+     0.75,
+     0.5
+    ],
+    "c6": [
+     0.917,
+     0.5
+    ]
+   },
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_03a_broken_chamber",
+   "aspect": "3:4",
+   "size": [
+    1536,
+    2048
+   ],
+   "palette": "lab",
+   "refs": [],
+   "title": "Broken chamber",
+   "scene": "A shattered glass containment chamber of the same design, empty, its glass burst outward, bent frame, hanging cables, frost and dust, red warning light reflected in the shards.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_03b_sparks",
+   "aspect": "1:1",
+   "size": [
+    1536,
+    1536
+   ],
+   "palette": "lab",
+   "refs": [],
+   "title": "Sparking machinery",
+   "scene": "Close-up of damaged lab machinery: a torn control panel spewing bright sparks, ripped cables, scorched metal, dark background.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_03c_door",
+   "aspect": "3:4",
+   "size": [
+    1536,
+    2048
+   ],
+   "palette": "lab",
+   "refs": [],
+   "title": "Forced door",
+   "scene": "A massive reinforced security door forced open from the inside, its steel plates bent outward, scorch marks, debris on the floor, emergency light.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_03d_corridor",
+   "aspect": "21:9",
+   "size": [
+    2048,
+    878
+   ],
+   "palette": "lab",
+   "refs": [],
+   "title": "Empty corridor",
+   "scene": "A long empty industrial corridor with scorch marks and deep scratches along the walls, broken ceiling lights, debris, one flickering light far away, eerie silence.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_04_last_one",
+   "aspect": "16:9",
+   "size": [
+    2048,
+    1152
+   ],
+   "palette": "lab",
+   "refs": [
+    "protagonist"
+   ],
+   "title": "The last one",
+   "scene": "Dramatic close-up of the protagonist standing still inside a fogged glass containment chamber in near darkness, head slightly bowed, its screen face dark with the eyes switched off, frost on the glass, faint cold rim light, loneliness.",
+   "regions": {
+    "eyes": [
+     0.5,
+     0.42
+    ]
+   },
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_05a_monitor",
+   "aspect": "4:3",
+   "size": [
+    2048,
+    1536
+   ],
+   "palette": "alert",
+   "refs": [],
+   "title": "Warning monitor",
+   "scene": "A wall-mounted lab monitor in a dark room, its screen glowing solid red and completely blank, red light spilling onto the wall and cables.",
+   "regions": {
+    "screen": [
+     0.5,
+     0.45
+    ]
+   },
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_05b_awakening",
+   "aspect": "3:4",
+   "size": [
+    1536,
+    2048
+   ],
+   "palette": "alert",
+   "refs": [
+    "protagonist"
+   ],
+   "title": "Awakening",
+   "scene": "The protagonist stepping out of its opened containment chamber, cold mist pouring around its legs, one hand gripping the chamber frame, red warning lights flashing, its eyes glowing white, low angle.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_06_guards",
+   "aspect": "16:9",
+   "size": [
+    2048,
+    1152
+   ],
+   "palette": "alert",
+   "refs": [],
+   "title": "Identification",
+   "scene": "Seen from inside: faceless lab security personnel in dark armoured suits and visored helmets stand as silhouettes behind a thick reinforced glass door, energy rifles raised, a red warning light behind them, glare on the glass.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_07a_advance",
+   "aspect": "21:9",
+   "size": [
+    2048,
+    878
+   ],
+   "palette": "alert",
+   "refs": [],
+   "title": "Advance",
+   "scene": "Low-angle close view of the heavy armoured boots and energy rifles of the security personnel advancing down a metal grated corridor, red light, silhouettes, motion.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_07b_door_slam",
+   "aspect": "3:4",
+   "size": [
+    1536,
+    2048
+   ],
+   "palette": "alert",
+   "refs": [
+    "protagonist"
+   ],
+   "title": "Door slam",
+   "scene": "A heavy steel blast door slamming down in front of the protagonist as it runs toward it, sparks where the door hits the floor, dynamic diagonal angle.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_07c_explosion",
+   "aspect": "16:9",
+   "size": [
+    2048,
+    1152
+   ],
+   "palette": "alert",
+   "refs": [
+    "protagonist"
+   ],
+   "title": "Explosion",
+   "scene": "An explosion bursting against a lab wall right beside the protagonist, which is thrown sideways shielding itself, debris and fire, blinding white-orange core, diagonal composition.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_07d_glass",
+   "aspect": "1:1",
+   "size": [
+    1536,
+    1536
+   ],
+   "palette": "lab",
+   "refs": [
+    "protagonist"
+   ],
+   "title": "Through the glass",
+   "scene": "The protagonist crashing shoulder-first through a large glass window, shards flying toward the viewer, dynamic foreshortening, cold blue light.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_07e_run",
+   "aspect": "21:9",
+   "size": [
+    2048,
+    878
+   ],
+   "palette": "lab",
+   "refs": [
+    "protagonist"
+   ],
+   "title": "Corridor run",
+   "scene": "Side view of the protagonist sprinting at full speed through a long industrial corridor, motion blur and speed streaks, pipes overhead, flashlight beams of pursuers far behind.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_08_escape",
+   "aspect": "16:9",
+   "size": [
+    2048,
+    1152
+   ],
+   "palette": "forest",
+   "refs": [
+    "protagonist"
+   ],
+   "title": "Escape",
+   "scene": "Seen from outside at night: the protagonist emerging from the lab's half-collapsed entrance, which glows red with emergency lights behind it; overgrown ruins and vines on concrete around it, a broken city skyline faint in the distance, moonlight.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_09_forest",
+   "aspect": "21:9",
+   "size": [
+    2048,
+    878
+   ],
+   "palette": "forest",
+   "refs": [
+    "protagonist"
+   ],
+   "title": "Into the unknown",
+   "scene": "Wide view of a dense dark forest at dusk with tall trees and ferns; the small protagonist runs through the undergrowth in the middle distance; the lab structure is barely visible far behind between the trees; mist.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_10a_look_back",
+   "aspect": "3:4",
+   "size": [
+    1536,
+    2048
+   ],
+   "palette": "forest",
+   "refs": [
+    "protagonist"
+   ],
+   "title": "Looking back",
+   "scene": "The protagonist looking back over its shoulder in a dark forest, three-quarter back view, tense posture, glowing eyes, ferns and tree trunks around.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_10b_pursuer",
+   "aspect": "21:9",
+   "size": [
+    2048,
+    878
+   ],
+   "palette": "forest",
+   "refs": [],
+   "title": "Something is following",
+   "scene": "Far away between dark tree trunks in a misty forest: a single cold searchlight beam and one red glowing eye of an unseen large machine, its body completely hidden in darkness and mist. Mostly dark.",
+   "regions": {
+    "eye": [
+     0.7,
+     0.45
+    ]
+   },
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_11_remains",
+   "aspect": "16:9",
+   "size": [
+    2048,
+    1152
+   ],
+   "palette": "forest",
+   "refs": [
+    "companion",
+    "blaster"
+   ],
+   "title": "The remains",
+   "scene": "Three-quarter top-down view of a forest-floor clearing: the destroyed companion robot lies half-buried under leaves, roots and vines; its detached arm lies on the left with the mechanical hand open; its torso is cracked open in the centre with exposed wires; its head is turned with the screen face cracked; on the right the blaster lies intact on the moss. Shafts of dim light, eerie stillness.",
+   "regions": {
+    "hand": [
+     0.2,
+     0.62
+    ],
+    "torso": [
+     0.47,
+     0.5
+    ],
+    "weapon": [
+     0.78,
+     0.68
+    ],
+    "glint": [
+     0.18,
+     0.66
+    ]
+   },
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_11e_face",
+   "aspect": "1:1",
+   "size": [
+    1536,
+    1536
+   ],
+   "palette": "forest",
+   "refs": [
+    "companion"
+   ],
+   "title": "The face",
+   "scene": "Close-up of the destroyed companion robot's head lying on leaves: its screen face cracked and dark, scratches and burn marks, moss creeping in, dew drops, melancholy.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_12a_reach",
+   "aspect": "16:9",
+   "size": [
+    2048,
+    1152
+   ],
+   "palette": "forest",
+   "refs": [
+    "protagonist",
+    "blaster",
+    "companion"
+   ],
+   "title": "Reaching",
+   "scene": "Over-the-shoulder view: the protagonist's red-and-silver hand reaching down toward the blaster lying on moss beside the companion's broken gold hand, shallow depth of field.",
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_12b_powered",
+   "aspect": "1:1",
+   "size": [
+    1536,
+    1536
+   ],
+   "palette": "forest",
+   "refs": [
+    "protagonist",
+    "blaster"
+   ],
+   "title": "Powered",
+   "scene": "Close-up of the protagonist's hand gripping the blaster, its cyan power cell on top and cyan rings around the barrel lighting up, dark forest background.",
+   "regions": {
+    "cell": [
+     0.5,
+     0.35
+    ]
+   },
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  },
+  {
+   "id": "ch01_13_first_shot",
+   "aspect": "16:9",
+   "size": [
+    2048,
+    1152
+   ],
+   "palette": "forest",
+   "refs": [
+    "protagonist",
+    "blaster"
+   ],
+   "title": "The first shot",
+   "scene": "Dramatic low-angle shot of the protagonist firing the blaster toward the right at an unseen threat in a dark forest: a huge bright blue energy muzzle flash lights its armour and the trees, its eyes glowing.",
+   "regions": {
+    "face": [
+     0.33,
+     0.33
+    ],
+    "gun": [
+     0.6,
+     0.45
+    ],
+    "muzzle": [
+     0.78,
+     0.43
+    ]
+   },
+   "status": "generated",
+   "source": "3D staging (Chapter01PanelShots) + comic_stylize.py"
+  }
+ ]
+}

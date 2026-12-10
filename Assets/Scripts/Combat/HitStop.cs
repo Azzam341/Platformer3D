@@ -25,11 +25,14 @@ public class HitStop : MonoBehaviour
     /// </summary>
     public static bool Suspended;
 
+    /// <summary>Player setting (Settings > Gameplay > Hit stop): false turns the impact freeze off.</summary>
+    public static bool Enabled = true;
+
     /// <summary>Freezes game time for <paramref name="duration"/> real-time seconds.</summary>
     /// <param name="timeScale">Time scale during the stop (0 = full freeze).</param>
     public static void Play(float duration, float timeScale = 0f)
     {
-        if (duration <= 0f || Suspended) return;
+        if (duration <= 0f || Suspended || !Enabled) return;
         if (instance == null)
         {
             var go = new GameObject("[HitStop]") { hideFlags = HideFlags.HideAndDontSave };

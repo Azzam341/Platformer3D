@@ -20,6 +20,10 @@ public class PlayerWeaponMode : MonoBehaviour
     public enum CombatMode { Punch, Gun }
 
     [SerializeField] private CombatMode startMode = CombatMode.Punch;
+    [Tooltip("On: Gun mode is only available once the gun has been found in the story (GameProgress.GunUnlocked, set by " +
+             "the Chapter 01 intro). Until then the robot stays in Punch mode and the switch input is ignored. " +
+             "Off: the gun is always available (Demo).")]
+    [SerializeField] private bool requiresGunUnlock = false;
     [Tooltip("Seconds after a switch during which further switch presses are ignored.")]
     [SerializeField, Range(0f, 1f)] private float switchCooldown = 0.25f;
 
@@ -64,6 +68,8 @@ public class PlayerWeaponMode : MonoBehaviour
 
     public CombatMode Mode { get; private set; }
     public bool IsGunMode => Mode == CombatMode.Gun;
+    /// <summary>False while this scene requires the gun unlock and the player has not found the gun yet.</summary>
+    public bool GunAvailable => !requiresGunUnlock || GameProgress.GunUnlocked;
     /// <summary>How far the gun is out (0..1): the gun animation layers' blend.</summary>
     public float GunWeight => gunWeight;
 
@@ -84,7 +90,7 @@ public class PlayerWeaponMode : MonoBehaviour
             hasMoveParams = x && z;
         }
         if (gunModel != null) gunModelScale = gunModel.transform.localScale;
-        Mode = startMode;
+        Mode = startMode == CombatMode.Gun && !GunAvailable ? CombatMode.Punch : startMode;
         gunWeight = IsGunMode ? 1f : 0f;
         Apply();
     }
@@ -95,7 +101,8 @@ public class PlayerWeaponMode : MonoBehaviour
     {
         float dt = Time.deltaTime;
         var input = player.Input;
-        if (input != null && input.SwitchModePressed && !player.IsDead && Time.time >= cooldownUntil)
+        // Without the gun there is nothing to switch to.
+        if (input != null && input.SwitchModePressed && !player.IsDead && Time.time >= cooldownUntil && (IsGunMode || GunAvailable))
             pendingSwitch = true;
 
         // A switch waits for a running melee swing to finish (never cuts the combo mid-attack).
@@ -143,13 +150,20 @@ public class PlayerWeaponMode : MonoBehaviour
     }
 
     /// <summary>Switches to <paramref name="mode"/> (also usable from UI or scripts).</summary>
-    public void SetMode(CombatMode mode)
+    public void SetMode(CombatMode mode) => SetMode(mode, true);
+
+    /// <summary>
+    /// Switches to <paramref name="mode"/>. <paramref name="playSound"/> = false switches silently (a story sequence
+    /// arming the robot behind a full-screen comic). Gun mode is refused while <see cref="GunAvailable"/> is false.
+    /// </summary>
+    public void SetMode(CombatMode mode, bool playSound)
     {
         if (mode == Mode) return;
+        if (mode == CombatMode.Gun && !GunAvailable) return;
         Mode = mode;
         cooldownUntil = Time.time + switchCooldown;
         Apply();
-        if (audioSource != null)
+        if (playSound && audioSource != null)
         {
             var clip = IsGunMode ? toGunClip : toPunchClip;
             if (clip != null) audioSource.PlayOneShot(clip, volume);

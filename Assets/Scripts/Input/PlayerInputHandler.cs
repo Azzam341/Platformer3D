@@ -22,6 +22,18 @@ public class PlayerInputHandler : MonoBehaviour
     [Tooltip("Auto: touch controls are shown only on mobile builds (and in the Device Simulator). " +
              "ForceOn / ForceOff override detection for testing.")]
     [SerializeField] private MobileControlsMode mobileControlsMode = MobileControlsMode.Auto;
+
+    // Player settings (Settings > Controls), applied by SettingsApplier on top of the values set in the scene.
+    /// <summary>Multiplies the mouse look sensitivity.</summary>
+    public float MouseLookScale { get; set; } = 1f;
+    /// <summary>Multiplies the gamepad / joystick look speed.</summary>
+    public float GamepadLookScale { get; set; } = 1f;
+    /// <summary>Multiplies the touch look sensitivity.</summary>
+    public float TouchLookScale { get; set; } = 1f;
+    /// <summary>Flips the vertical camera input (on top of the scene's own Invert Y).</summary>
+    public bool InvertYSetting { get; set; }
+    /// <summary>On-screen touch controls: Auto (touch devices), always on, or always off.</summary>
+    public MobileControlsMode ControlsMode { get => mobileControlsMode; set => mobileControlsMode = value; }
     [Tooltip("The on-screen touch controls. Can be left empty in PC-only scenes.")]
     [SerializeField] private MobileInputUI mobileInputUI;
 
@@ -310,18 +322,18 @@ public class PlayerInputHandler : MonoBehaviour
         MoveInput = Vector2.ClampMagnitude(move, 1f);
 
         // ---- Camera (degrees this frame) ----
-        Vector2 cam = stickLookAction.ReadValue<Vector2>() * (gamepadLookSpeed * Time.unscaledDeltaTime);
+        Vector2 cam = stickLookAction.ReadValue<Vector2>() * (gamepadLookSpeed * GamepadLookScale * Time.unscaledDeltaTime);
         if (useMobile)
         {
             float screenHeight = Mathf.Max(1, Screen.height);
-            cam += mobileInputUI.ConsumeLookDelta() / screenHeight * touchSensitivity;
+            cam += mobileInputUI.ConsumeLookDelta() / screenHeight * touchSensitivity * TouchLookScale;
         }
         else if (Cursor.lockState == CursorLockMode.Locked)
         {
             // Mouse delta is already per-frame, so it must NOT be scaled by deltaTime.
-            cam += mouseLookAction.ReadValue<Vector2>() * mouseSensitivity;
+            cam += mouseLookAction.ReadValue<Vector2>() * mouseSensitivity * MouseLookScale;
         }
-        if (invertY) cam.y = -cam.y;
+        if (invertY != InvertYSetting) cam.y = -cam.y;
         CameraInput = cam;
 
         // ---- Jump (edge flags valid for exactly one frame) ----

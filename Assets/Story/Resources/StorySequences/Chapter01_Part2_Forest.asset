@@ -1,0 +1,1193 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 047d14897b397a3479ca21387bbc8df1, type: 3}
+  m_Name: Chapter01_Part2_Forest
+  m_EditorClassIdentifier: Assembly-CSharp::ComicSequence
+  sequenceId: chapter01_part2_forest
+  theme: {fileID: 11400000, guid: 4794945f194ba1d4f944a344f6f1a87d, type: 2}
+  backdrop: {r: 0, g: 0, b: 0, a: 1}
+  startDelay: 0.6
+  skipMarker: skip
+  pages:
+  - name: 06 Escape
+    background: {r: 0.02, g: 0.03, b: 0.045, a: 1}
+    halftone: 0.08
+    duration: 6
+    exit: 2
+    exitDuration: 0.8
+    panels:
+    - id: escape
+      art: {fileID: 2800000, guid: 1a35749f9d50e0d4eb3132b06cab3129, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 40
+        y: 40
+        width: 1840
+        height: 1000
+      rotation: 0
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.5, y: 0.5}
+      zoom: 1.3
+      focusEnd: {x: 0.5, y: 0.5}
+      zoomEnd: 1
+      driftDuration: 6
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      frame: 1
+      shadow: 1
+      layers:
+      - id: emergency
+        texture: {fileID: 2800000, guid: d05b5f585a9cc81458bc29b8af60ef51, type: 3}
+        rect:
+          serializedVersion: 2
+          x: 0.39
+          y: 0.17
+          width: 0.2
+          height: 0.26
+        followArt: 1
+        color: {r: 1, g: 0.15, b: 0.1, a: 0.5}
+        alpha: 0
+        additive: 1
+        breakout: 0
+        drift: {x: 0, y: 0}
+        driftDuration: 0
+        uvScroll: {x: 0, y: 0}
+        uvTiling: {x: 1, y: 1}
+        spin: 0
+        flicker: 0
+    cues:
+    - rid: 499528153874301230
+    - rid: 499528153874301231
+    - rid: 499528153874301232
+    - rid: 499528153874301233
+    - rid: 499528153874301234
+  - name: 07 Into the unknown
+    background: {r: 0.018, g: 0.04, b: 0.028, a: 1}
+    halftone: 0.12
+    duration: 6
+    exit: 4
+    exitDuration: 0.5
+    panels:
+    - id: forest
+      art: {fileID: 2800000, guid: e59f99c9b9c4d644ea59a8394946807a, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 40
+        y: 130
+        width: 1840
+        height: 820
+      rotation: 0
+      skewTopLeft: {x: 0, y: 30}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: -30}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.42, y: 0.5}
+      zoom: 1.12
+      focusEnd: {x: 0.58, y: 0.5}
+      zoomEnd: 1.05
+      driftDuration: 7
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      frame: 1
+      shadow: 1
+      layers:
+      - id: ferns
+        texture: {fileID: 2800000, guid: e0c5a98c96d7a454bae093bc428ec0b2, type: 3}
+        rect:
+          serializedVersion: 2
+          x: -0.1
+          y: 0.62
+          width: 1.3
+          height: 0.45
+        followArt: 0
+        color: {r: 1, g: 1, b: 1, a: 1}
+        alpha: 1
+        additive: 0
+        breakout: 0
+        drift: {x: -160, y: 0}
+        driftDuration: 7
+        uvScroll: {x: 0, y: 0}
+        uvTiling: {x: 1, y: 1}
+        spin: 0
+        flicker: 0
+    cues:
+    - rid: 499528153874301235
+    - rid: 499528153874301236
+    - rid: 499528153874301237
+  - name: 08 Something is following
+    background: {r: 0.018, g: 0.04, b: 0.028, a: 1}
+    halftone: 0.08
+    duration: 6
+    exit: 1
+    exitDuration: 0.05
+    panels:
+    - id: lookback
+      art: {fileID: 2800000, guid: 831af24080f9c73439c2d1e5791545f4, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 1000
+        y: 50
+        width: 840
+        height: 980
+      rotation: 1.5
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.5, y: 0.5}
+      zoom: 1
+      focusEnd: {x: 0.5, y: 0.5}
+      zoomEnd: 1
+      driftDuration: 0
+      tint: {r: 0.85, g: 0.9, b: 0.95, a: 1}
+      frame: 1
+      shadow: 1
+      layers: []
+    - id: pursuer
+      art: {fileID: 2800000, guid: 436f4da0161f9a749ad0494366662777, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 80
+        y: 300
+        width: 880
+        height: 470
+      rotation: -1.5
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.5, y: 0.5}
+      zoom: 1
+      focusEnd: {x: 0.5, y: 0.5}
+      zoomEnd: 1
+      driftDuration: 0
+      tint: {r: 0.7, g: 0.75, b: 0.8, a: 1}
+      frame: 1
+      shadow: 1
+      layers:
+      - id: eye
+        texture: {fileID: 2800000, guid: d05b5f585a9cc81458bc29b8af60ef51, type: 3}
+        rect:
+          serializedVersion: 2
+          x: 0.445
+          y: 0.425
+          width: 0.06
+          height: 0.09
+        followArt: 1
+        color: {r: 1, g: 0.15, b: 0.1, a: 1}
+        alpha: 0
+        additive: 1
+        breakout: 0
+        drift: {x: 0, y: 0}
+        driftDuration: 0
+        uvScroll: {x: 0, y: 0}
+        uvTiling: {x: 1, y: 1}
+        spin: 0
+        flicker: 0
+    cues:
+    - rid: 499528153874301238
+    - rid: 499528153874301239
+    - rid: 499528153874301240
+    - rid: 499528153874301241
+    - rid: 499528153874301242
+    - rid: 499528153874301243
+    - rid: 499528153874301244
+  - name: 09 The remains
+    background: {r: 0.018, g: 0.04, b: 0.028, a: 1}
+    halftone: 0.08
+    duration: 11.4
+    exit: 6
+    exitDuration: 0.45
+    panels:
+    - id: clearing
+      art: {fileID: 2800000, guid: d1e8fed986a76854e997499e14b241f9, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 60
+        y: 50
+        width: 1160
+        height: 600
+      rotation: 0
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.5, y: 0.5}
+      zoom: 1
+      focusEnd: {x: 0.5, y: 0.5}
+      zoomEnd: 1.08
+      driftDuration: 10
+      tint: {r: 0.5, g: 0.55, b: 0.5, a: 1}
+      frame: 1
+      shadow: 1
+      layers:
+      - id: ferns
+        texture: {fileID: 2800000, guid: e0c5a98c96d7a454bae093bc428ec0b2, type: 3}
+        rect:
+          serializedVersion: 2
+          x: -0.05
+          y: 0.45
+          width: 1.1
+          height: 0.6
+        followArt: 0
+        color: {r: 1, g: 1, b: 1, a: 1}
+        alpha: 1
+        additive: 0
+        breakout: 0
+        drift: {x: 0, y: 0}
+        driftDuration: 0
+        uvScroll: {x: 0, y: 0}
+        uvTiling: {x: 1, y: 1}
+        spin: 0
+        flicker: 0
+    - id: glint
+      art: {fileID: 2800000, guid: d1e8fed986a76854e997499e14b241f9, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 900
+        y: 430
+        width: 330
+        height: 250
+      rotation: 4
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.371, y: 0.614}
+      zoom: 3.2
+      focusEnd: {x: 0.371, y: 0.614}
+      zoomEnd: 3.2
+      driftDuration: 0
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      frame: 1
+      shadow: 1
+      layers: []
+    - id: hand
+      art: {fileID: 2800000, guid: d1e8fed986a76854e997499e14b241f9, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 1270
+        y: 50
+        width: 590
+        height: 330
+      rotation: -2
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.373, y: 0.626}
+      zoom: 2.4
+      focusEnd: {x: 0.373, y: 0.626}
+      zoomEnd: 2.4
+      driftDuration: 0
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      frame: 1
+      shadow: 1
+      layers: []
+    - id: torso
+      art: {fileID: 2800000, guid: d1e8fed986a76854e997499e14b241f9, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 1270
+        y: 410
+        width: 590
+        height: 330
+      rotation: 1.5
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.34, y: 0.41}
+      zoom: 2
+      focusEnd: {x: 0.34, y: 0.41}
+      zoomEnd: 2
+      driftDuration: 0
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      frame: 1
+      shadow: 1
+      layers: []
+    - id: face
+      art: {fileID: 2800000, guid: e3007858f6afe2c419131f4e13396cbd, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 60
+        y: 690
+        width: 760
+        height: 350
+      rotation: -1
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.5, y: 0.5}
+      zoom: 1.15
+      focusEnd: {x: 0.5, y: 0.5}
+      zoomEnd: 1.15
+      driftDuration: 0
+      tint: {r: 0.75, g: 0.8, b: 0.75, a: 1}
+      frame: 1
+      shadow: 1
+      layers: []
+    - id: weapon
+      art: {fileID: 2800000, guid: d1e8fed986a76854e997499e14b241f9, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 860
+        y: 690
+        width: 1000
+        height: 350
+      rotation: 1
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.696, y: 0.488}
+      zoom: 2.6
+      focusEnd: {x: 0.696, y: 0.488}
+      zoomEnd: 2.6
+      driftDuration: 0
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      frame: 1
+      shadow: 1
+      layers:
+      - id: glint
+        texture: {fileID: 2800000, guid: 18d8a421a848db44eb1cfce2ecfbb6e4, type: 3}
+        rect:
+          serializedVersion: 2
+          x: 0.66
+          y: 0.44
+          width: 0.07
+          height: 0.1
+        followArt: 1
+        color: {r: 0.6, g: 0.9, b: 1, a: 1}
+        alpha: 0
+        additive: 1
+        breakout: 0
+        drift: {x: 0, y: 0}
+        driftDuration: 0
+        uvScroll: {x: 0, y: 0}
+        uvTiling: {x: 1, y: 1}
+        spin: 30
+        flicker: 0
+    cues:
+    - rid: 499528153874301245
+    - rid: 499528153874301246
+    - rid: 499528153874301247
+    - rid: 499528153874301248
+    - rid: 499528153874301249
+    - rid: 499528153874301250
+    - rid: 499528153874301251
+    - rid: 499528153874301252
+    - rid: 499528153874301253
+    - rid: 499528153874301254
+    - rid: 499528153874301255
+    - rid: 499528153874301256
+    - rid: 499528153874301257
+    - rid: 499528153874301258
+  - name: 10 The weapon
+    background: {r: 0.018, g: 0.04, b: 0.028, a: 1}
+    halftone: 0.08
+    duration: 6.6
+    exit: 3
+    exitDuration: 0.5
+    panels:
+    - id: reach
+      art: {fileID: 2800000, guid: 927814da98d4f3e4dae9e675fd1ddafd, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 60
+        y: 60
+        width: 1220
+        height: 640
+      rotation: -1
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.5, y: 0.55}
+      zoom: 1.05
+      focusEnd: {x: 0.5, y: 0.55}
+      zoomEnd: 1.15
+      driftDuration: 4
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      frame: 1
+      shadow: 1
+      layers: []
+    - id: powered
+      art: {fileID: 2800000, guid: 10bb6044b6b7707458f31c8fde982616, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 1020
+        y: 330
+        width: 840
+        height: 700
+      rotation: 2.5
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.5, y: 0.5}
+      zoom: 1
+      focusEnd: {x: 0.5, y: 0.5}
+      zoomEnd: 1
+      driftDuration: 0
+      tint: {r: 0.85, g: 0.88, b: 0.9, a: 1}
+      frame: 1
+      shadow: 1
+      layers:
+      - id: cell
+        texture: {fileID: 2800000, guid: d05b5f585a9cc81458bc29b8af60ef51, type: 3}
+        rect:
+          serializedVersion: 2
+          x: 0.4
+          y: 0.36
+          width: 0.14
+          height: 0.15
+        followArt: 1
+        color: {r: 0.4, g: 0.9, b: 1, a: 1}
+        alpha: 0
+        additive: 1
+        breakout: 0
+        drift: {x: 0, y: 0}
+        driftDuration: 0
+        uvScroll: {x: 0, y: 0}
+        uvTiling: {x: 1, y: 1}
+        spin: 0
+        flicker: 0
+      - id: aura
+        texture: {fileID: 2800000, guid: d05b5f585a9cc81458bc29b8af60ef51, type: 3}
+        rect:
+          serializedVersion: 2
+          x: 0.3
+          y: 0.28
+          width: 0.55
+          height: 0.4
+        followArt: 1
+        color: {r: 0.3, g: 0.7, b: 1, a: 0.5}
+        alpha: 0
+        additive: 1
+        breakout: 0
+        drift: {x: 0, y: 0}
+        driftDuration: 0
+        uvScroll: {x: 0, y: 0}
+        uvTiling: {x: 1, y: 1}
+        spin: 0
+        flicker: 0
+    cues:
+    - rid: 499528153874301259
+    - rid: 499528153874301260
+    - rid: 499528153874301261
+    - rid: 499528153874301262
+    - rid: 499528153874301263
+    - rid: 499528153874301264
+    - rid: 499528153874301265
+    - rid: 499528153874301266
+    - rid: 499528153874301267
+    - rid: 499528153874301268
+    - rid: 499528153874301269
+    - rid: 499528153874301270
+  - name: 11 The first shot
+    background: {r: 0.018, g: 0.04, b: 0.028, a: 1}
+    halftone: 0.08
+    duration: 11.5
+    exit: 0
+    exitDuration: 0
+    panels:
+    - id: turn
+      art: {fileID: 2800000, guid: 4b6ee313087849a4aab6a362dd75fbda, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 100
+        y: 90
+        width: 1720
+        height: 300
+      rotation: -2
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.53, y: 0.33}
+      zoom: 2.3
+      focusEnd: {x: 0.53, y: 0.33}
+      zoomEnd: 2.3
+      driftDuration: 0
+      tint: {r: 0.75, g: 0.8, b: 0.85, a: 1}
+      frame: 1
+      shadow: 1
+      layers: []
+    - id: aim
+      art: {fileID: 2800000, guid: 4b6ee313087849a4aab6a362dd75fbda, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 1240
+        y: 430
+        width: 560
+        height: 360
+      rotation: 3
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.38, y: 0.43}
+      zoom: 2.6
+      focusEnd: {x: 0.38, y: 0.43}
+      zoomEnd: 2.6
+      driftDuration: 0
+      tint: {r: 0.8, g: 0.85, b: 0.9, a: 1}
+      frame: 1
+      shadow: 1
+      layers: []
+    - id: shot
+      art: {fileID: 2800000, guid: 4b6ee313087849a4aab6a362dd75fbda, type: 3}
+      rect:
+        serializedVersion: 2
+        x: 150
+        y: 170
+        width: 1620
+        height: 760
+      rotation: -2
+      skewTopLeft: {x: 0, y: 0}
+      skewTopRight: {x: 0, y: 0}
+      skewBottomRight: {x: 0, y: 0}
+      skewBottomLeft: {x: 0, y: 0}
+      focus: {x: 0.5, y: 0.5}
+      zoom: 1
+      focusEnd: {x: 0.5, y: 0.5}
+      zoomEnd: 1
+      driftDuration: 0
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      frame: 1
+      shadow: 1
+      layers:
+      - id: lines
+        texture: {fileID: 2800000, guid: 0a767f6a27ee24140b78a6d949560e3e, type: 3}
+        rect:
+          serializedVersion: 2
+          x: -0.1
+          y: -0.2
+          width: 1.2
+          height: 1.4
+        followArt: 0
+        color: {r: 1, g: 1, b: 1, a: 0.25}
+        alpha: 1
+        additive: 0
+        breakout: 0
+        drift: {x: 0, y: 0}
+        driftDuration: 0
+        uvScroll: {x: 0, y: 0}
+        uvTiling: {x: 1, y: 1}
+        spin: 0
+        flicker: 0
+      - id: burst
+        texture: {fileID: 2800000, guid: 18d8a421a848db44eb1cfce2ecfbb6e4, type: 3}
+        rect:
+          serializedVersion: 2
+          x: 0.19
+          y: 0.26
+          width: 0.17
+          height: 0.25
+        followArt: 1
+        color: {r: 0.55, g: 0.85, b: 1, a: 1}
+        alpha: 1
+        additive: 1
+        breakout: 0
+        drift: {x: 0, y: 0}
+        driftDuration: 0
+        uvScroll: {x: 0, y: 0}
+        uvTiling: {x: 1, y: 1}
+        spin: 0
+        flicker: 0
+    cues:
+    - rid: 499528153874301271
+    - rid: 499528153874301272
+    - rid: 499528153874301273
+    - rid: 499528153874301274
+    - rid: 499528153874301275
+    - rid: 499528153874301276
+    - rid: 499528153874301277
+    - rid: 499528153874301278
+    - rid: 499528153874301279
+    - rid: 499528153874301280
+    - rid: 499528153874301281
+    - rid: 499528153874301282
+    - rid: 499528153874301283
+    - rid: 499528153874301284
+    - rid: 499528153874301285
+    - rid: 499528153874301286
+    - rid: 499528153874301287
+    - rid: 499528153874301288
+    - rid: 499528153874301289
+    - rid: 499528153874301290
+    - rid: 499528153874301291
+    - rid: 499528153874301292
+  references:
+    version: 2
+    RefIds:
+    - rid: 499528153874301230
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0
+        channel: 1
+        clip: {fileID: 8300000, guid: 8e7f940af1b58e949ada9cd083f3f1fe, type: 3}
+        volume: 0.12
+        fade: 2
+    - rid: 499528153874301231
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0.3
+        channel: 0
+        clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
+        volume: 0.45
+        fade: 2.5
+    - rid: 499528153874301232
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0.2
+        panel: escape
+        entrance: 16
+        duration: 0.5
+    - rid: 499528153874301233
+      type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0.4
+        panel: escape
+        layer: emergency
+        alpha: 0.8
+        duration: 0.5
+        mode: 2
+        period: 0.75
+    - rid: 499528153874301234
+      type: {class: ComicCaptionCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2
+        text: Containment failed.
+        position: {x: 120, y: 905}
+        maxWidth: 1100
+        typeSpeed: 30
+        hold: 0
+        size: 0
+        space: 1
+    - rid: 499528153874301235
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0.2
+        panel: forest
+        entrance: 17
+        duration: 1.1
+    - rid: 499528153874301236
+      type: {class: ComicSoundCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0.6
+        clip: {fileID: 8300000, guid: 32729c3cc86aad04da6e934bb87965d9, type: 3}
+        volume: 0.8
+        pitch: 1
+    - rid: 499528153874301237
+      type: {class: ComicCaptionCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 1.8
+        text: The world had moved on.
+        position: {x: 110, y: 70}
+        maxWidth: 1100
+        typeSpeed: 30
+        hold: 0
+        size: 0
+        space: 1
+    - rid: 499528153874301238
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0
+        channel: 0
+        clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
+        volume: 0.2
+        fade: 1.5
+    - rid: 499528153874301239
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0
+        channel: 1
+        clip: {fileID: 0}
+        volume: 0
+        fade: 1
+    - rid: 499528153874301240
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0.1
+        panel: lookback
+        entrance: 8
+        duration: 0.4
+    - rid: 499528153874301241
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 1.3
+        panel: pursuer
+        entrance: 18
+        duration: 1.6
+    - rid: 499528153874301242
+      type: {class: ComicSoundCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 1.6
+        clip: {fileID: 8300000, guid: bb422570984ed9241ac41d21f7522c2b, type: 3}
+        volume: 0.85
+        pitch: 1
+    - rid: 499528153874301243
+      type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.4
+        panel: pursuer
+        layer: eye
+        alpha: 1
+        duration: 0.8
+        mode: 2
+        period: 1.2
+    - rid: 499528153874301244
+      type: {class: ComicCameraCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.6
+        focus: {x: 520, y: 535}
+        zoom: 1.18
+        rotation: 0
+        duration: 3
+        ease: 3
+    - rid: 499528153874301245
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0
+        channel: 0
+        clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
+        volume: 0
+        fade: 0.05
+    - rid: 499528153874301246
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0.7
+        channel: 0
+        clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
+        volume: 0.25
+        fade: 2.5
+    - rid: 499528153874301247
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0.3
+        panel: clearing
+        entrance: 2
+        duration: 1.4
+    - rid: 499528153874301248
+      type: {class: ComicWordCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 1.9
+        text: SHFF
+        position: {x: 1085, y: 420}
+        rotation: 6
+        size: 64
+        color: {r: 0.72, g: 0.9, b: 0.66, a: 1}
+        style: 4
+        hold: 0.7
+        exit: 0
+        exitDuration: 0.25
+        sound: {fileID: 8300000, guid: 415472b32bc343a4a884d6238e847818, type: 3}
+        volume: 0.8
+        pitch: 1
+        space: 0
+    - rid: 499528153874301249
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2
+        panel: glint
+        entrance: 14
+        duration: 0.25
+    - rid: 499528153874301250
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 3.4
+        panel: hand
+        entrance: 4
+        duration: 0.9
+    - rid: 499528153874301251
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 4.8
+        panel: torso
+        entrance: 6
+        duration: 0.8
+    - rid: 499528153874301252
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 6.2
+        channel: 0
+        clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
+        volume: 0.1
+        fade: 1
+    - rid: 499528153874301253
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 6.3
+        panel: face
+        entrance: 19
+        duration: 1.6
+    - rid: 499528153874301254
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 9
+        channel: 0
+        clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
+        volume: 0.25
+        fade: 1.5
+    - rid: 499528153874301255
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 9
+        panel: weapon
+        entrance: 17
+        duration: 0.8
+    - rid: 499528153874301256
+      type: {class: ComicCameraCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 9.6
+        focus: {x: 1360, y: 865}
+        zoom: 1.25
+        rotation: 0
+        duration: 1.6
+        ease: 6
+    - rid: 499528153874301257
+      type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 9.9
+        panel: weapon
+        layer: glint
+        alpha: 1
+        duration: 0.3
+        mode: 0
+        period: 0.8
+    - rid: 499528153874301258
+      type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 10.6
+        panel: weapon
+        layer: glint
+        alpha: 0
+        duration: 0.6
+        mode: 0
+        period: 0.8
+    - rid: 499528153874301259
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0
+        panel: reach
+        entrance: 3
+        duration: 0.5
+    - rid: 499528153874301260
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 1.3
+        panel: powered
+        entrance: 11
+        duration: 0.18
+    - rid: 499528153874301261
+      type: {class: ComicSoundCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 1.3
+        clip: {fileID: 8300000, guid: 200211a175d2ad747816fed8cc7899b1, type: 3}
+        volume: 0.9
+        pitch: 1
+    - rid: 499528153874301262
+      type: {class: ComicCameraCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.5
+        focus: {x: 1440, y: 680}
+        zoom: 1.14
+        rotation: 0
+        duration: 1.2
+        ease: 6
+    - rid: 499528153874301263
+      type: {class: ComicWordCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.4
+        text: CLICK!
+        position: {x: 1560, y: 470}
+        rotation: -8
+        size: 96
+        color: {r: 0.5, g: 0.86, b: 1, a: 1}
+        style: 2
+        hold: 0.7
+        exit: 0
+        exitDuration: 0.25
+        sound: {fileID: 8300000, guid: aeb0c81552770864b8d40ba507005d52, type: 3}
+        volume: 1
+        pitch: 1
+        space: 0
+    - rid: 499528153874301264
+      type: {class: ComicEventCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.4
+        eventId: WeaponActivated
+        fireOnSkip: 1
+    - rid: 499528153874301265
+      type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.65
+        panel: powered
+        layer: cell
+        alpha: 1
+        duration: 0.5
+        mode: 1
+        period: 0.8
+    - rid: 499528153874301266
+      type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.65
+        panel: powered
+        layer: aura
+        alpha: 0.8
+        duration: 0.8
+        mode: 2
+        period: 1.1
+    - rid: 499528153874301267
+      type: {class: ComicPanelTintCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.65
+        panel: powered
+        tint: {r: 1, g: 1, b: 1, a: 1}
+        duration: 0.6
+        flicker: 0
+    - rid: 499528153874301268
+      type: {class: ComicFlashCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.65
+        color: {r: 0.4, g: 0.8, b: 1, a: 1}
+        peak: 0.22
+        attack: 0.05
+        release: 0.5
+        repeat: 1
+        period: 0.8
+    - rid: 499528153874301269
+      type: {class: ComicWordCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.65
+        text: VMMMMM
+        position: {x: 1450, y: 985}
+        rotation: 3
+        size: 76
+        color: {r: 0.5, g: 0.86, b: 1, a: 1}
+        style: 7
+        hold: 1.2
+        exit: 0
+        exitDuration: 0.25
+        sound: {fileID: 8300000, guid: ed056694af0e8f94ba2ad2a53c09cd42, type: 3}
+        volume: 0.85
+        pitch: 1
+        space: 0
+    - rid: 499528153874301270
+      type: {class: ComicCaptionCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 4.2
+        text: Not everything had been lost.
+        position: {x: 110, y: 760}
+        maxWidth: 1100
+        typeSpeed: 30
+        hold: 0
+        size: 0
+        space: 1
+    - rid: 499528153874301271
+      type: {class: ComicEventCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0
+        eventId: PrepareWorld
+        fireOnSkip: 1
+    - rid: 499528153874301272
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0
+        channel: 0
+        clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
+        volume: 0.15
+        fade: 1
+    - rid: 499528153874301273
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 0.1
+        panel: turn
+        entrance: 7
+        duration: 0.35
+    - rid: 499528153874301274
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 1.1
+        panel: aim
+        entrance: 14
+        duration: 0.25
+    - rid: 499528153874301275
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 1.5
+        channel: 0
+        clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
+        volume: 0
+        fade: 0.5
+    - rid: 499528153874301276
+      type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.3
+        panel: shot
+        entrance: 11
+        duration: 0.1
+    - rid: 499528153874301277
+      type: {class: ComicWordCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.3
+        text: BANG!
+        position: {x: 520, y: 330}
+        rotation: -10
+        size: 280
+        color: {r: 0.5, g: 0.86, b: 1, a: 1}
+        style: 1
+        hold: 1.2
+        exit: 1
+        exitDuration: 0.25
+        sound: {fileID: 8300000, guid: be46f6f8fa6055d4b9e3f7f04b904968, type: 3}
+        volume: 1
+        pitch: 1
+        space: 0
+    - rid: 499528153874301278
+      type: {class: ComicFlashCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.3
+        color: {r: 0.75, g: 0.92, b: 1, a: 1}
+        peak: 0.95
+        attack: 0.01
+        release: 0.4
+        repeat: 1
+        period: 0.8
+    - rid: 499528153874301279
+      type: {class: ComicShakeCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.3
+        amplitude: 38
+        duration: 0.7
+        frequency: 26
+    - rid: 499528153874301280
+      type: {class: ComicJoltCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.3
+        strength: 0.1
+        duration: 0.4
+    - rid: 499528153874301281
+      type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 2.5
+        panel: shot
+        layer: burst
+        alpha: 0.25
+        duration: 0.8
+        mode: 0
+        period: 0.8
+    - rid: 499528153874301282
+      type: {class: ComicClearPageCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 3.7
+        exit: 3
+        duration: 0.6
+        keep:
+        - shot
+    - rid: 499528153874301283
+      type: {class: ComicPanelMoveCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 3.7
+        panel: shot
+        to:
+          serializedVersion: 2
+          x: -60
+          y: -40
+          width: 2040
+          height: 1160
+        rotation: 0
+        duration: 0.9
+        ease: 6
+    - rid: 499528153874301284
+      type: {class: ComicFlashCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 4.9
+        color: {r: 1, g: 1, b: 1, a: 1}
+        peak: 1
+        attack: 0.25
+        release: 1.1
+        repeat: 1
+        period: 0.8
+    - rid: 499528153874301285
+      type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 5
+        channel: 0
+        clip: {fileID: 0}
+        volume: 0
+        fade: 0.5
+    - rid: 499528153874301286
+      type: {class: ComicEventCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 5.15
+        eventId: RevealWorld
+        fireOnSkip: 1
+    - rid: 499528153874301287
+      type: {class: ComicRevealWorldCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 5.15
+        duration: 0.15
+    - rid: 499528153874301288
+      type: {class: ComicMarkerCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 6.2
+        markerName: skip
+    - rid: 499528153874301289
+      type: {class: ComicLabelCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 6.3
+        text: CHAPTER 01
+        style: 2
+        position: {x: 480, y: 766}
+        rotation: 0
+        size: 40
+        color: {r: 0, g: 0, b: 0, a: 0}
+        hold: 4
+        blinkPeriod: 0
+        space: 1
+    - rid: 499528153874301290
+      type: {class: ComicLabelCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 6.55
+        text: THE FOREST
+        style: 3
+        position: {x: 480, y: 846}
+        rotation: 0
+        size: 112
+        color: {r: 0, g: 0, b: 0, a: 0}
+        hold: 3.8
+        blinkPeriod: 0
+        space: 1
+    - rid: 499528153874301291
+      type: {class: ComicEventCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 7
+        eventId: GameplayStart
+        fireOnSkip: 1
+    - rid: 499528153874301292
+      type: {class: ComicLabelCue, ns: , asm: Assembly-CSharp}
+      data:
+        at: 7.4
+        text: Find a way out.
+        style: 4
+        position: {x: 480, y: 982}
+        rotation: 0
+        size: 46
+        color: {r: 0, g: 0, b: 0, a: 0}
+        hold: 3.2
+        blinkPeriod: 0
+        space: 1
