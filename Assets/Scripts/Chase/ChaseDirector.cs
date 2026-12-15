@@ -19,6 +19,11 @@ using UnityEngine;
 /// Everything spawned is pooled and prewarmed behind the comic (no instantiation during the ride). The world is
 /// shifted back every 2 km (<see cref="ChaseWorld"/>). Distance and best distance go to the HUD and are saved
 /// (<see cref="GameProgress"/>); the blaster's heat and kills go to the HUD, and each kill pushes the giant back a little.
+///
+/// Checkpoints (2026-12-15): gates over the road at <see cref="checkpointsAt"/> (the starts of the logs, turrets and
+/// mixed stages). Riding through one records it in <see cref="LevelSession.Checkpoint"/>; Game Over's Retry reloads the
+/// scene and the run resumes there: the road is built from that distance, the lessons are skipped, the first stretch
+/// is clear while the bike gets going, and the giant starts at its usual distance behind.
 /// </summary>
 [DefaultExecutionOrder(-10)]
 public class ChaseDirector : MonoBehaviour, IChasePlanner
@@ -51,6 +56,14 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
     [SerializeField] private GameObject turretPrefab;
     [Tooltip("The turrets' shell (ChaseShell); the turrets borrow them from this director's pools.")]
     [SerializeField] private GameObject shellPrefab;
+    [Tooltip("Gate over the road at each checkpoint (ChaseCheckpointGate).")]
+    [SerializeField] private GameObject checkpointGatePrefab;
+
+    [Header("Checkpoints (absolute metres, ascending)")]
+    [Tooltip("Where Retry resumes after being caught. Defaults: the starts of the logs, turrets and mixed stages.")]
+    [SerializeField] private float[] checkpointsAt = { 1100f, 1900f, 2800f };
+    [Tooltip("Road kept clear ahead of a resumed run while the bike gets up to speed (m).")]
+    [SerializeField, Range(40f, 300f)] private float checkpointClearRoad = 130f;
 
     [Header("Hand-over from the story")]
     [SerializeField, Range(5f, 25f)] private float introSpeed = 17f;
@@ -121,6 +134,12 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
     private float firstBatAbs = float.NaN, firstGapAbs = float.NaN, firstTurretAbs = float.NaN;
     private RowType firstTurretType = RowType.Turret;
     private string sceneName;
+    private float startAbs;                 // 0, or the checkpoint this run resumed from
+    private int nextCheckpoint;             // index in checkpointsAt of the next one to pass
+    private readonly Dictionary<int, ChaseCheckpointGate> gates = new Dictionary<int, ChaseCheckpointGate>();
+
+    /// <summary>True when this run resumed from a checkpoint (Retry after being caught).</summary>
+    public bool Resumed => startAbs > 0f;
 
     public float Distance => bike != null ? ChaseWorld.Absolute(bike.transform.position.z) : 0f;
 
@@ -136,6 +155,7 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         if (blaster == null) blaster = FindAnyObjectByType<BikeBlaster>();
         ChaseWorld.ResetOffset();
         sceneName = gameObject.scene.name;
+        SetUpResume();
         bestDistance = GameProgress.BestDistance(sceneName);
         rng = new System.Random(System.Environment.TickCount);
         poolRoot = new GameObject("ChasePool").transform;
@@ -164,11 +184,47 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         Prewarm(gapMarkerPrefab, 4);
         Prewarm(turretPrefab, prewarmTurrets);
         Prewarm(shellPrefab, prewarmShells);
+        Prewarm(checkpointGatePrefab, 2);
         if (tutorial != null) tutorial.SetObstacles(tutorialLogAt, tutorialWalkerAt, tutorialWallAt);
-        if (track != null) track.Build(this);
+        if (track != null) track.Build(this, startAbs);
         if (pursuer != null) pursuer.PlaceBehind(pursuerStartDistance);
         if (bikeCamera != null) bikeCamera.HoldHero(heroCameraOffset, heroLookAt, heroFieldOfView);
-        if (hud != null) hud.SetDistance(0f, bestDistance);
+        if (hud != null) hud.SetDistance(startAbs, bestDistance);
+    }
+
+    /// <summary>
+    /// Retry after being caught: start the road at the last checkpoint reached in this run. The bike stays at its
+    /// authored local position; only the world offset moves, so everything placed by absolute distance follows.
+    /// </summary>
+    private void SetUpResume()
+    {
+        float cp = LevelSession.Checkpoint;
+        startAbs = 0f;
+        nextCheckpoint = 0;
+        if (cp > 0f && bike != null && System.Array.IndexOf(checkpointsAt, cp) >= 0)
+        {
+            startAbs = cp;
+            ChaseWorld.StartAt(startAbs, bike.transform.position.z);
+            nextRowAbs = startAbs + checkpointClearRoad;
+            // Threats met before this checkpoint were already introduced: no hint again.
+            if (batsFrom < startAbs) hinted.Add(RowType.Bat);
+            if (turretsFrom < startAbs) hinted.Add(RowType.Turret);
+            if (hazardsFrom < startAbs) hinted.Add(RowType.Gap);
+        }
+        while (nextCheckpoint < checkpointsAt.Length && checkpointsAt[nextCheckpoint] <= startAbs) nextCheckpoint++;
+    }
+
+    /// <summary>Records each checkpoint the bike rides through (never while crashed) and lights its gate.</summary>
+    private void PassCheckpoints(float d)
+    {
+        while (nextCheckpoint < checkpointsAt.Length && d >= checkpointsAt[nextCheckpoint])
+        {
+            float cp = checkpointsAt[nextCheckpoint];
+            LevelSession.ReachCheckpoint(cp);
+            if (gates.TryGetValue(nextCheckpoint, out var gate) && gate != null && gate.isActiveAndEnabled) gate.MarkReached();
+            if (hud != null) hud.ShowCheckpoint($"CHECKPOINT  ·  {cp:0} M");
+            nextCheckpoint++;
+        }
     }
 
     private void OnBikeHit(ChaseHazard h)
@@ -201,7 +257,11 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
                 if (Time.time - introStart >= introDuration)
                 {
                     state = State.Running;
-                    if (tutorial != null) tutorial.Begin();
+                    if (tutorial != null)
+                    {
+                        if (Resumed) tutorial.SkipLessons();
+                        else tutorial.Begin();
+                    }
                 }
                 break;
         }
@@ -225,6 +285,7 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
                 if (blaster != null) hud.SetBlaster(blaster.Heat01, blaster.IsOverheated, blaster.Kills);
             }
             if (bike.CurrentMode == BikeController.Mode.Crashed) EndRun(d);
+            else PassCheckpoints(d);
         }
     }
 
@@ -235,13 +296,14 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         bike.StartRiding(introSpeed);
         if (pursuer != null) pursuer.Active = true;
         if (bikeCamera != null) bikeCamera.SettleFrom(introDuration);
+        if (Resumed && hud != null) hud.ShowCheckpoint($"FROM CHECKPOINT  ·  {startAbs:0} M", 3f);
     }
 
     private void EndRun(float d)
     {
         state = State.Over;
         if (d > bestDistance) { bestDistance = d; GameProgress.RecordDistance(sceneName, d); }
-        if (hud != null) { hud.SetDistance(d, bestDistance); hud.HidePrompt(); }
+        if (hud != null) { hud.SetDistance(d, bestDistance); hud.HidePrompt(); hud.HideCheckpoint(); }
     }
 
     private float SpeedAt(float abs)
@@ -259,6 +321,17 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
     public void PlanSegment(ChaseTrack.Segment seg)
     {
         float a0 = seg.AbsStart, a1 = seg.AbsEnd;
+        for (int i = 0; i < checkpointsAt.Length; i++)
+        {
+            float cp = checkpointsAt[i];
+            if (cp < a0 || cp >= a1 || checkpointGatePrefab == null) continue;
+            var go = Spawn(seg, checkpointGatePrefab, cp, 0f, 0f, false);
+            if (go != null && go.TryGetComponent(out ChaseCheckpointGate gate))
+            {
+                gate.Configure(cp, cp <= LevelSession.Checkpoint);
+                gates[i] = gate;
+            }
+        }
         if (tutorialLogAt >= a0 && tutorialLogAt < a1) Spawn(seg, logFullPrefab, tutorialLogAt, 0f, 90f);
         if (tutorialWalkerAt >= a0 && tutorialWalkerAt < a1) SpawnWalker(seg, tutorialWalkerAt, 0.4f);
         if (tutorialWallAt >= a0 && tutorialWallAt < a1) PlaceRow(seg, RowType.WalkerWall, tutorialWallAt);

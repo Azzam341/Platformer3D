@@ -214,10 +214,16 @@ public class SettingsMenu : MonoBehaviour
         Slider("Gamepad look speed", 10f, 300f, 10f, () => d.gamepadSensitivity * 100f, v => d.gamepadSensitivity = v / 100f, Percent, "How fast the right stick turns the camera.");
         Slider("Touch look sensitivity", 10f, 300f, 10f, () => d.touchSensitivity * 100f, v => d.touchSensitivity = v / 100f, Percent, "How far the camera turns per finger drag.");
         Toggle("Invert camera Y", () => d.invertY, v => d.invertY = v, "Pushing up looks down.");
+        Header("SPRINT");
+        Choice("Keyboard", new[] { "Hold", "Toggle" }, () => d.keyboardSprint, i => d.keyboardSprint = i,
+               "Hold Left Shift to sprint, or press it once to switch sprint on. Toggled sprint stops when you stop moving.");
+        Choice("Controller", new[] { "Hold", "Toggle" }, () => d.controllerSprint, i => d.controllerSprint = i,
+               "Keep the left stick clicked in to sprint, or click it once to switch sprint on. Toggled sprint stops when you stop moving.");
+        Choice("Touch", new[] { "Hold", "Toggle" }, () => d.touchSprint, i => d.touchSprint = i,
+               "Hold the sprint button, or tap it once to switch sprint on. Toggled sprint stops when you let go of the joystick.");
         Header("TOUCH SCREEN");
         Choice("On-screen controls", new[] { "Auto", "Always on", "Off" }, () => d.touchControls, i => d.touchControls = i,
                "Auto shows the touch controls on touch screens only.");
-        Choice("Sprint button", new[] { "Hold", "Tap to toggle" }, () => d.touchSprint, i => d.touchSprint = i, "Hold the sprint button, or tap it to switch sprint on and off.");
         Slider("Controls opacity", 20f, 100f, 5f, () => d.touchOpacity * 100f, v => d.touchOpacity = v / 100f, Percent, "How visible the on-screen controls are.");
         Note("Button layouts are listed under Controls on the main menu. Rebinding buttons is not available yet.");
     }

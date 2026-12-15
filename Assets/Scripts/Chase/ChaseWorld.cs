@@ -44,4 +44,10 @@ public static class ChaseWorld
 
     /// <summary>Resets the shift when a chase scene starts (scene objects begin at their authored positions).</summary>
     public static void ResetOffset() => Offset = 0f;
+
+    /// <summary>
+    /// Starts the road further along (a run resumed from a checkpoint): local z <paramref name="localZ"/> becomes
+    /// absolute distance <paramref name="absoluteZ"/>. Call before the track is built.
+    /// </summary>
+    public static void StartAt(float absoluteZ, float localZ) => Offset = absoluteZ - localZ;
 }

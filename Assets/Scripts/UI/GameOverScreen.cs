@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Game Over screen: shown by <see cref="GameStateManager"/>'s GameOver state (after the player's last life is lost,
 /// or after any death in a level without lives). Restart Level reloads the level (full lives again) and keeps the
-/// run's death count; Main Menu leaves the level.
+/// run's death count (the motorcycle chase resumes from its last checkpoint); Main Menu leaves the level.
 /// Nothing is lost by leaving from here, so neither button asks for confirmation.
 /// </summary>
 public class GameOverScreen : MonoBehaviour
@@ -58,6 +58,8 @@ public class GameOverScreen : MonoBehaviour
             int deaths = LevelSession.Deaths;
             string deathText = deaths == 1 ? "1 death this run" : $"{deaths} deaths this run";
             detailText.text = hasLives ? $"All {game.Lives.StartingLives} lives lost  ·  {deathText}" : deathText;
+            // The motorcycle chase: Retry resumes at the last checkpoint passed.
+            if (LevelSession.Checkpoint > 0f) detailText.text += $"  ·  Retry from the {LevelSession.Checkpoint:0} M checkpoint";
         }
         panel.Show(retryButton);
     }

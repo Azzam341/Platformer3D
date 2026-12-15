@@ -11,6 +11,11 @@ public static class LevelSession
     public static string SceneName { get; private set; }
     /// <summary>Player deaths in the current run.</summary>
     public static int Deaths { get; private set; }
+    /// <summary>
+    /// Motorcycle chase checkpoint reached in this run (absolute metres along the road; 0 = none). Kept through Retry,
+    /// so the reloaded chase starts there; forgotten by a fresh run and by the pause menu's Restart.
+    /// </summary>
+    public static float Checkpoint { get; private set; }
 
     // Frame in which the current run's scene was entered. Every object of one scene load wakes up in the same frame,
     // and a reload (Retry, Restart) happens in a later frame, so this tells a run's first load from its reloads.
@@ -21,6 +26,7 @@ public static class LevelSession
     {
         SceneName = null;
         Deaths = 0;
+        Checkpoint = 0f;
         runStartFrame = -1;
     }
 
@@ -30,6 +36,7 @@ public static class LevelSession
         if (SceneName == sceneName) return;
         SceneName = sceneName;
         Deaths = 0;
+        Checkpoint = 0f;
         runStartFrame = Time.frameCount;
     }
 
@@ -45,6 +52,12 @@ public static class LevelSession
     }
 
     public static void RecordDeath() => Deaths++;
+
+    /// <summary>A chase checkpoint was passed (only ever moves forward).</summary>
+    public static void ReachCheckpoint(float metres) { if (metres > Checkpoint) Checkpoint = metres; }
+
+    /// <summary>The next reload starts from the beginning (pause menu Restart).</summary>
+    public static void ClearCheckpoint() => Checkpoint = 0f;
 
     // Enter Play Mode options may skip the domain reload: never carry a run over from a previous Play session.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

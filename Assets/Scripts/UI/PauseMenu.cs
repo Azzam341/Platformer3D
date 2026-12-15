@@ -99,7 +99,7 @@ public class PauseMenu : MonoBehaviour
     private void OnRestart()
     {
         pausePanel.Hide();
-        confirmDialog.Open(restartQuestion, "Restart", game.RestartLevel, () => pausePanel.Show(restartButton));
+        confirmDialog.Open(restartQuestion, "Restart", game.RestartFromStart, () => pausePanel.Show(restartButton));
     }
 
     private void OnMainMenu()

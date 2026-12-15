@@ -34,6 +34,13 @@ public class PlayerInputHandler : MonoBehaviour
     public bool InvertYSetting { get; set; }
     /// <summary>On-screen touch controls: Auto (touch devices), always on, or always off.</summary>
     public MobileControlsMode ControlsMode { get => mobileControlsMode; set => mobileControlsMode = value; }
+    /// <summary>Keyboard sprint (Left Shift): false = hold to sprint, true = press to switch sprint on and off.</summary>
+    public bool KeyboardSprintToggle { get => keyboardSprintToggle; set => SetSprintMode(ref keyboardSprintToggle, value); }
+    /// <summary>Controller sprint (left stick click): false = hold to sprint, true = click to switch sprint on and off.</summary>
+    public bool ControllerSprintToggle { get => controllerSprintToggle; set => SetSprintMode(ref controllerSprintToggle, value); }
+    // Touch sprint (hold / toggle) lives in MobileInputUI, which also lights the button while toggled on.
+    private bool keyboardSprintToggle;
+    private bool controllerSprintToggle = true;
     [Tooltip("The on-screen touch controls. Can be left empty in PC-only scenes.")]
     [SerializeField] private MobileInputUI mobileInputUI;
 
@@ -51,6 +58,11 @@ public class PlayerInputHandler : MonoBehaviour
     [Header("Camera (all devices)")]
     [Tooltip("Invert vertical camera input.")]
     [SerializeField] private bool invertY = false;
+
+    [Header("Sprint (keyboard / controller)")]
+    [Tooltip("Toggle mode: sprint switches off once the player has stopped moving for this long (seconds). " +
+             "The short grace keeps it on while the stick passes through the centre when changing direction.")]
+    [SerializeField, Range(0f, 1f)] private float sprintToggleStopDelay = 0.25f;
 
     [Header("Cursor (PC)")]
     [Tooltip("Lock and hide the cursor when play starts (PC only).")]
@@ -70,7 +82,7 @@ public class PlayerInputHandler : MonoBehaviour
     public bool JumpHeld { get; private set; }
     /// <summary>True only on the frame jump was released on every device.</summary>
     public bool JumpReleased { get; private set; }
-    /// <summary>True while sprint is held (or toggled on, for touch toggle mode).</summary>
+    /// <summary>True while sprint is wanted: the sprint input is held (hold mode) or switched on (toggle mode).</summary>
     public bool SprintHeld { get; private set; }
     /// <summary>True only on the frame the attack input went down (mouse, key, gamepad or touch).</summary>
     public bool AttackPressed { get; private set; }
@@ -102,7 +114,8 @@ public class PlayerInputHandler : MonoBehaviour
     private InputAction mouseLookAction;
     private InputAction stickLookAction;
     private InputAction jumpAction;
-    private InputAction sprintAction;
+    private InputAction sprintKeyAction;   // keyboard
+    private InputAction sprintPadAction;   // gamepad / joystick
     private InputAction attackAction;      // keyboard / gamepad / joystick
     private InputAction attackMouseAction; // only counts while the cursor is locked (PC)
     private InputAction switchModeAction;      // gamepad
@@ -116,6 +129,9 @@ public class PlayerInputHandler : MonoBehaviour
     private bool inputEnabled = true;
     private bool paused;
     private bool suppressJumpUntilReleased;
+    private bool sprintToggledOn;      // keyboard / controller toggle mode
+    private bool sprintToggleMoved;    // moved since it was switched on (so standing still to switch it on is fine)
+    private float sprintToggleStillTime;
 
     public bool InputEnabled => inputEnabled;
     /// <summary>True while a menu has gameplay input gated off (see <see cref="SetPaused"/>).</summary>
@@ -209,9 +225,10 @@ public class PlayerInputHandler : MonoBehaviour
         jumpAction.AddBinding("<Gamepad>/buttonSouth");
         jumpAction.AddBinding("<Joystick>/trigger");
 
-        sprintAction = new InputAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
-        sprintAction.AddBinding("<Gamepad>/leftStickPress");
-        sprintAction.AddBinding("<Joystick>/button14");
+        // Separate actions so keyboard and controller can each be hold or toggle.
+        sprintKeyAction = new InputAction("SprintKey", InputActionType.Button, "<Keyboard>/leftShift");
+        sprintPadAction = new InputAction("SprintPad", InputActionType.Button, "<Gamepad>/leftStickPress");
+        sprintPadAction.AddBinding("<Joystick>/button14");
 
         attackAction = new InputAction("Attack", InputActionType.Button, "<Keyboard>/j");
         attackAction.AddBinding("<Gamepad>/buttonWest");
@@ -235,7 +252,8 @@ public class PlayerInputHandler : MonoBehaviour
         mouseLookAction.Enable();
         stickLookAction.Enable();
         jumpAction.Enable();
-        sprintAction.Enable();
+        sprintKeyAction.Enable();
+        sprintPadAction.Enable();
         attackAction.Enable();
         attackMouseAction.Enable();
         switchModeAction.Enable();
@@ -252,7 +270,8 @@ public class PlayerInputHandler : MonoBehaviour
         mouseLookAction.Disable();
         stickLookAction.Disable();
         jumpAction.Disable();
-        sprintAction.Disable();
+        sprintKeyAction.Disable();
+        sprintPadAction.Disable();
         attackAction.Disable();
         attackMouseAction.Disable();
         switchModeAction.Disable();
@@ -270,7 +289,8 @@ public class PlayerInputHandler : MonoBehaviour
         mouseLookAction?.Dispose();
         stickLookAction?.Dispose();
         jumpAction?.Dispose();
-        sprintAction?.Dispose();
+        sprintKeyAction?.Dispose();
+        sprintPadAction?.Dispose();
         attackAction?.Dispose();
         attackMouseAction?.Dispose();
         switchModeAction?.Dispose();
@@ -360,8 +380,25 @@ public class PlayerInputHandler : MonoBehaviour
         JumpHeld = held;
         JumpReleased = released && !held; // only "released" once no device is still holding it
 
-        // ---- Sprint ----
-        SprintHeld = sprintAction.IsPressed() || (useMobile && mobileInputUI.SprintHeld);
+        // ---- Sprint: hold, or press to switch on and off (per device family; touch handled by MobileInputUI) ----
+        if ((keyboardSprintToggle && sprintKeyAction.WasPressedThisFrame())
+            || (controllerSprintToggle && sprintPadAction.WasPressedThisFrame()))
+        {
+            sprintToggledOn = !sprintToggledOn;
+            sprintToggleMoved = false;
+            sprintToggleStillTime = 0f;
+        }
+        if (sprintToggledOn)
+        {
+            // Toggled sprint ends when the player stops: after moving, a short stop switches it off.
+            if (MoveInput.sqrMagnitude > 0.01f) { sprintToggleMoved = true; sprintToggleStillTime = 0f; }
+            else if (sprintToggleMoved && (sprintToggleStillTime += Time.deltaTime) >= sprintToggleStopDelay)
+                sprintToggledOn = false;
+        }
+        SprintHeld = sprintToggledOn
+                     || (!keyboardSprintToggle && sprintKeyAction.IsPressed())
+                     || (!controllerSprintToggle && sprintPadAction.IsPressed())
+                     || (useMobile && mobileInputUI.SprintHeld);
 
         // ---- Attack (edge flag valid for exactly one frame) ----
         bool attack = attackAction.WasPressedThisFrame();
@@ -387,7 +424,8 @@ public class PlayerInputHandler : MonoBehaviour
     {
         InputScheme scheme = ActiveScheme;
         InputControl control = moveAction.activeControl ?? jumpAction.activeControl ?? attackAction.activeControl
-                               ?? sprintAction.activeControl ?? stickLookAction.activeControl ?? switchModeAction.activeControl;
+                               ?? sprintKeyAction.activeControl ?? sprintPadAction.activeControl
+                               ?? stickLookAction.activeControl ?? switchModeAction.activeControl;
         if (control != null)
             scheme = control.device is Gamepad || control.device is Joystick ? InputScheme.Gamepad : InputScheme.KeyboardMouse;
         else if (!useMobile && cursorLocked && mouseLookAction.ReadValue<Vector2>().sqrMagnitude > 0.01f)
@@ -452,5 +490,17 @@ public class PlayerInputHandler : MonoBehaviour
         MoveInput = Vector2.zero;
         CameraInput = Vector2.zero;
         JumpPressed = JumpHeld = JumpReleased = SprintHeld = AttackPressed = AttackHeld = SwitchModePressed = false;
+        // A toggled sprint ends with death, menus and focus loss, like the touch toggle.
+        sprintToggledOn = sprintToggleMoved = false;
+        sprintToggleStillTime = 0f;
+    }
+
+    /// <summary>Changing a sprint mode drops any toggled sprint, so a switch to Hold never leaves sprint stuck on.</summary>
+    private void SetSprintMode(ref bool field, bool toggle)
+    {
+        if (field == toggle) return;
+        field = toggle;
+        sprintToggledOn = sprintToggleMoved = false;
+        sprintToggleStillTime = 0f;
     }
 }

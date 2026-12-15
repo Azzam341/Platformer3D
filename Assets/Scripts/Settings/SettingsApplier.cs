@@ -12,7 +12,7 @@ using UnityEngine.UI;
 ///   • Global, on start and on every change: frame rate, V-Sync, window, texture / anisotropic / LOD quality, and the
 ///     active URP asset (render scale, upscaling, MSAA, HDR, shadow distance / cascades / resolution).
 ///   • Per scene, on load and on every change: cameras (post-processing, FXAA / SMAA, draw distance, field of view),
-///     the third-person camera (distance, shake), input (sensitivity, invert Y, touch controls, touch sprint, opacity),
+///     the third-person camera (distance, shake), input (sensitivity, invert Y, touch controls, sprint hold / toggle per device, opacity),
 ///     terrain grass, soft / hard shadows per light, hit stop, and a global override volume (bloom, vignette, brightness).
 ///   • Audio: routes every AudioSource into the GameMixer groups (Story, Interface, Ambience, Effects) and sets the
 ///     group volumes.
@@ -188,6 +188,8 @@ public class SettingsApplier : MonoBehaviour
             input.TouchLookScale = d.touchSensitivity;
             input.InvertYSetting = d.invertY;
             input.ControlsMode = (PlayerInputHandler.MobileControlsMode)Mathf.Clamp(d.touchControls, 0, 2);
+            input.KeyboardSprintToggle = d.keyboardSprint == 1;
+            input.ControllerSprintToggle = d.controllerSprint == 1;
         }
         foreach (var mobile in FindObjectsByType<MobileInputUI>(FindObjectsInactive.Include))
         {

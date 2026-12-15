@@ -194,8 +194,19 @@ public class GameStateManager : MonoBehaviour
         if (HasNextLevel) GameProgress.MarkReached(nextLevelScene);
     }
 
-    /// <summary>Reloads this level. The run continues: the death count is kept.</summary>
+    /// <summary>
+    /// Reloads this level. The run continues: the death count is kept, and the motorcycle chase resumes from its last
+    /// checkpoint (<see cref="LevelSession.Checkpoint"/>). Used by Game Over's Retry.
+    /// </summary>
     public void RestartLevel() => SceneLoader.Load(gameObject.scene.name);
+
+    /// <summary>Reloads this level from its very beginning (pause menu Restart): a chase checkpoint is forgotten too.</summary>
+    public void RestartFromStart()
+    {
+        if (SceneLoader.IsLoading) return;
+        LevelSession.ClearCheckpoint();
+        RestartLevel();
+    }
 
     /// <summary>Plays this level again as a fresh run (death count reset).</summary>
     public void ReplayLevel()

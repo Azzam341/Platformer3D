@@ -44,7 +44,9 @@ public class SettingsData
     public float touchSensitivity = 1f;
     public bool invertY;
     public int touchControls;            // 0 auto, 1 on, 2 off
-    public int touchSprint;              // 0 hold, 1 toggle
+    public int keyboardSprint;           // 0 hold, 1 toggle
+    public int controllerSprint = 1;     // 0 hold, 1 toggle
+    public int touchSprint = 1;          // 0 hold, 1 toggle
     public float touchOpacity = 1f;
 
     // ---- Gameplay
@@ -54,6 +56,9 @@ public class SettingsData
     public bool hitStop = true;
     public bool tutorialHints = true;
     public int storyScenes;              // 0 play, 1 skip
+
+    /// <summary>Which defaults this save has been brought up to (see <see cref="GameSettings.Load"/>). 0 = saved before revisions.</summary>
+    public int revision;
 }
 
 /// <summary>
@@ -64,6 +69,8 @@ public class SettingsData
 public static class GameSettings
 {
     private const string Key = "settings.v1";
+    /// <summary>Revision 1 (2026-12-15): sprint defaults to toggle on touch and controllers.</summary>
+    private const int Revision = 1;
     private static SettingsData current;
 
     /// <summary>Raised after any setting changed (live preview while the menu is open).</summary>
@@ -88,7 +95,21 @@ public static class GameSettings
             try { loaded = JsonUtility.FromJson<SettingsData>(json); }
             catch (Exception e) { Debug.LogWarning("GameSettings: saved settings unreadable, using defaults. " + e.Message); }
         }
+        if (loaded != null) Upgrade(loaded);
         current = loaded ?? Defaults();
+    }
+
+    /// <summary>Brings an older save up to new defaults once; choices made after that are kept.</summary>
+    private static void Upgrade(SettingsData d)
+    {
+        if (d.revision < 1)
+        {
+            // Saves from before revision 1 only stored the old touch default (hold): switch to toggle.
+            d.touchSprint = 1;
+            d.controllerSprint = 1;
+            d.keyboardSprint = 0;
+        }
+        d.revision = Revision;
     }
 
     public static void Save()
@@ -102,6 +123,7 @@ public static class GameSettings
     public static SettingsData Defaults()
     {
         var d = new SettingsData();
+        d.revision = Revision;
         d.frameRate = IsMobile ? 60 : 0;
         d.vSync = !IsMobile;
         ApplyPreset(d, IsMobile ? QualityPreset.Medium : QualityPreset.High);

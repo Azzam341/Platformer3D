@@ -70,6 +70,15 @@ public class ChaseTutorial : MonoBehaviour
         hud.ShowPrompt(Line(Key(SteerKeys()), "Steer"));
     }
 
+    /// <summary>
+    /// A run resumed from a checkpoint: the lessons all lie before the first checkpoint, so they are skipped. The later
+    /// one-time hints (first bat, turret, ravine, overheat) still show when their threat appears.
+    /// </summary>
+    public void SkipLessons()
+    {
+        if (step == Step.Idle) Enter(Step.Done);
+    }
+
     private void Enter(Step s) { step = s; stepStart = Time.time; }
 
     private void Update()

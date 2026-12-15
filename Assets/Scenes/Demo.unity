@@ -3195,9 +3195,9 @@ RectTransform:
   - {fileID: 583210241}
   m_Father: {fileID: 362373966}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 520, y: 110}
+  m_AnchorMin: {x: 1, y: 0}
+  m_AnchorMax: {x: 1, y: 0}
+  m_AnchoredPosition: {x: -230, y: 470}
   m_SizeDelta: {x: 150, y: 150}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &961161012
@@ -3251,8 +3251,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MobileButton
   applyLayout: 1
-  anchorCorner: 0
-  position: {x: 520, y: 110}
+  anchorCorner: 1
+  position: {x: 230, y: 470}
   size: 150
   targetGraphic: {fileID: 961161012}
   normalColor: {r: 1, g: 1, b: 1, a: 0.35}
@@ -7949,6 +7949,7 @@ MonoBehaviour:
   gamepadLookSpeed: 180
   touchSensitivity: 240
   invertY: 0
+  sprintToggleStopDelay: 0.25
   lockCursorOnStart: 1
   relockCursorOnClick: 1
 --- !u!4 &2047688874

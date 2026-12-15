@@ -86,10 +86,14 @@ public class ChaseTrack : MonoBehaviour
     private float[] columns;
     private int rows;
 
-    /// <summary>Creates the segments (called once by the director, with the planner that fills them).</summary>
-    public void Build(IChasePlanner chasePlanner)
+    /// <summary>
+    /// Creates the segments around absolute distance <paramref name="startAbs"/> (0, or a checkpoint the run resumes
+    /// from), called once by the director with the planner that fills them.
+    /// </summary>
+    public void Build(IChasePlanner chasePlanner, float startAbs = 0f)
     {
         planner = chasePlanner;
+        int firstIndex = Mathf.FloorToInt(startAbs / segmentLength) - segmentsBehind;
         BuildColumns();
         segments = new Segment[segmentCount];
         for (int i = 0; i < segmentCount; i++)
@@ -113,7 +117,7 @@ public class ChaseTrack : MonoBehaviour
             s.Rocks = Pool(go.transform, rockPrefabs, rocksPerSegment, "Rocks");
             s.Bushes = Pool(go.transform, bushPrefabs, bushesPerSegment, "Bushes");
             segments[i] = s;
-            Rebuild(s, i - segmentsBehind);
+            Rebuild(s, firstIndex + i);
         }
     }
 

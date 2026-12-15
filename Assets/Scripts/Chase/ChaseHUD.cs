@@ -10,7 +10,8 @@ using UnityEngine.UI;
 ///     the upper part of the screen so it never covers the road;
 ///   • a red flash when the bike is hit;
 ///   • the bike blaster's heat bar (cyan, turning orange; OVERHEATED pulses while it is locked) and the number of
-///     enemies downed, top right under the health bar (2026-12-15).
+///     enemies downed, top right under the health bar (2026-12-15);
+///   • a checkpoint banner under the prompt box ("CHECKPOINT  ·  1100 M"), its own element so it never replaces a hint.
 /// </summary>
 public class ChaseHUD : MonoBehaviour
 {
@@ -33,6 +34,10 @@ public class ChaseHUD : MonoBehaviour
     private Image heatFillImage;
     private TextMeshProUGUI heatLabel, killsText;
     private CanvasGroup blasterGroup;
+    private TextMeshProUGUI checkpointText;
+    private CanvasGroup checkpointGroup;
+    private float checkpointTarget, checkpointHideAt = -1f;
+    private readonly Color checkpointColor = new Color(0.55f, 1f, 0.65f, 1f);
     private readonly Color heatCool = new Color(0.35f, 0.85f, 1f, 1f), heatHot = new Color(1f, 0.45f, 0.12f, 1f);
 
     private void Awake() => Build();
@@ -124,7 +129,42 @@ public class ChaseHUD : MonoBehaviour
         promptText.enableAutoSizing = true;
         promptText.fontSizeMin = 20f;
         promptText.fontSizeMax = 30f;
+
+        // Checkpoint banner: under the prompt box, green like a lit checkpoint gate.
+        var cp = new GameObject("Checkpoint", typeof(RectTransform)).GetComponent<RectTransform>();
+        cp.SetParent(root, false);
+        Place(cp, new Vector2(0.5f, 1f), new Vector2(0f, -296f), new Vector2(640f, 56f));
+        checkpointGroup = cp.gameObject.AddComponent<CanvasGroup>();
+        checkpointGroup.alpha = 0f;
+        checkpointGroup.blocksRaycasts = checkpointGroup.interactable = false;
+        var cb = Img("Backing", cp, new Color(0.02f, 0.05f, 0.09f, 0.62f));
+        Stretch(cb.rectTransform);
+        foreach (float y in new[] { 0f, 1f })
+        {
+            var line = Img(y > 0f ? "LineTop" : "LineBottom", cp, checkpointColor);
+            line.rectTransform.anchorMin = new Vector2(0f, y);
+            line.rectTransform.anchorMax = new Vector2(1f, y);
+            line.rectTransform.pivot = new Vector2(0.5f, y);
+            line.rectTransform.sizeDelta = new Vector2(0f, 3f);
+        }
+        checkpointText = Text("Label", cp, "", 28f, FontStyles.Bold, checkpointColor);
+        Stretch(checkpointText.rectTransform);
+        checkpointText.characterSpacing = 8f;
+        checkpointText.enableAutoSizing = true;
+        checkpointText.fontSizeMin = 18f;
+        checkpointText.fontSizeMax = 28f;
     }
+
+    /// <summary>Shows the checkpoint banner for <paramref name="seconds"/>.</summary>
+    public void ShowCheckpoint(string text, float seconds = 2.6f)
+    {
+        checkpointText.text = text;
+        checkpointTarget = 1f;
+        checkpointHideAt = Time.time + seconds;
+    }
+
+    /// <summary>Hides the checkpoint banner now (the run ended: its timer would freeze under the Game Over screen).</summary>
+    public void HideCheckpoint() { checkpointTarget = 0f; checkpointHideAt = -1f; }
 
     /// <summary>Shows a prompt; it stays for <paramref name="seconds"/> (0 = until <see cref="HidePrompt"/>).</summary>
     public void ShowPrompt(string text, float seconds = 0f)
@@ -178,6 +218,8 @@ public class ChaseHUD : MonoBehaviour
     {
         if (promptHideAt > 0f && Time.time >= promptHideAt) HidePrompt();
         promptGroup.alpha = Mathf.MoveTowards(promptGroup.alpha, promptTarget, Time.unscaledDeltaTime * 4f);
+        if (checkpointHideAt > 0f && Time.time >= checkpointHideAt) { checkpointTarget = 0f; checkpointHideAt = -1f; }
+        checkpointGroup.alpha = Mathf.MoveTowards(checkpointGroup.alpha, checkpointTarget, Time.unscaledDeltaTime * 5f);
         flashAlpha = Mathf.MoveTowards(flashAlpha, 0f, Time.unscaledDeltaTime * 2.5f);
         flash.alpha = flashAlpha * flashAlpha;
     }

@@ -49,6 +49,7 @@ public static class ForestChaseBuilder
     private const string GapSkullPath = PrefabFolder + "/ChaseGapSkull.prefab";
     private const string TurretPath = PrefabFolder + "/ChaseTurret.prefab";
     private const string ShellPath = PrefabFolder + "/ChaseShell.prefab";
+    private const string CheckpointGatePath = PrefabFolder + "/ChaseCheckpointGate.prefab";
     private const string BlasterModelPath = "Assets/Weapons/Prefabs/Blaster.prefab";
 
     /// <summary>Bike anchors in the bike root's space (forward +Z), measured on the scaled model.</summary>
@@ -76,6 +77,33 @@ public static class ForestChaseBuilder
 
     [MenuItem("Platformer3D/Chase/3. Link ForestEscape -> ForestChase (the cave ending continues)")]
     public static void LinkMenu() => Debug.Log(LinkForestToChase());
+
+    [MenuItem("Platformer3D/Chase/4. Checkpoint Gates (prefab + wire into ForestChase, no rebuild)")]
+    public static void CheckpointMenu() => Debug.Log(InstallCheckpointGates());
+
+    /// <summary>
+    /// Adds the checkpoint gates to the existing ForestChase scene without rebuilding it (2026-12-15): builds the gate
+    /// prefab and sets ChaseDirector.checkpointGatePrefab. A full rebuild (step 2) does the same.
+    /// </summary>
+    public static string InstallCheckpointGates()
+    {
+        var active = EditorSceneManager.GetActiveScene();
+        if (active.isDirty) return "ForestChaseBuilder.InstallCheckpointGates: STOP: the open scene has unsaved changes.";
+        report = new StringBuilder("ForestChaseBuilder.InstallCheckpointGates\n");
+        CheckpointGatePrefab();
+        AssetDatabase.SaveAssets();
+        var scene = active.path == ScenePath ? active : EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        var director = Object.FindAnyObjectByType<ChaseDirector>(FindObjectsInactive.Include);
+        if (director == null) return report.AppendLine("  STOP: no ChaseDirector in ForestChase").ToString();
+        var so = new SerializedObject(director);
+        so.FindProperty("checkpointGatePrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(CheckpointGatePath);
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorSceneManager.MarkSceneDirty(scene);
+        bool saved = EditorSceneManager.SaveScene(scene);
+        report.AppendLine($"  {ScenePath}: ChaseSystems/ChaseDirector.checkpointGatePrefab -> {CheckpointGatePath} " +
+                          $"(checkpointsAt 1100 / 1900 / 2800 m and checkpointClearRoad 130 m are the script defaults); saved={saved}");
+        return report.ToString();
+    }
 
     // =================================================================================================
     // Materials
@@ -192,6 +220,7 @@ public static class ForestChaseBuilder
         ChaseWalker();
         ChaseBatPrefab();
         GapSkull();
+        CheckpointGatePrefab();
         ChaseShellPrefab();   // before the turret, which references it
         ChaseTurretPrefab();
         var leaves = AssetDatabase.LoadAssetAtPath<Material>("Assets/Level/Forest/ForestTreeLeaves.mat");
@@ -421,6 +450,75 @@ public static class ForestChaseBuilder
         Object.DestroyImmediate(root);
         Object.DestroyImmediate(holder);
         report.AppendLine($"  {GapSkullPath}: the levels' red hazard skull (1.6 m, 1.6 m up), placed on both road edges 10 m before a ravine");
+    }
+
+    /// <summary>
+    /// Checkpoint gate over the road (ChaseCheckpointGate, 2026-12-15): dark metal posts well outside the ride area
+    /// (x ±8.4, beyond the roadside turrets at ±6.8) reaching below the verge, a crossbar 6.4 m up, cyan light strips
+    /// (green once passed), a "CHECKPOINT  1100 M" sign facing the rider and a glowing line across the road.
+    /// No colliders: the director decides when a checkpoint counts.
+    /// </summary>
+    private static void CheckpointGatePrefab()
+    {
+        var frame = Lit("CheckpointGate_Frame", new Color(0.08f, 0.1f, 0.12f), 0.3f, 0.35f); // painted metal: little sky reflection
+        // Unlit HDR colour (like the giant's eyes): URP can drop a Lit material's _EMISSION keyword, an Unlit colour always glows.
+        var glow = Mat("CheckpointGate_Light", "Universal Render Pipeline/Unlit", m => { m.SetColor("_BaseColor", new Color(0.7f, 1.7f, 2f)); m.enableInstancing = true; });
+        var root = new GameObject("ChaseCheckpointGate");
+        const float x = 8.4f, h = 6.4f, below = 1.6f;
+        var lights = new List<Renderer>();
+        foreach (float side in new[] { -1f, 1f })
+        {
+            string s = side < 0f ? "Left" : "Right";
+            GateBox(root.transform, "Post" + s, new Vector3(side * x, (h - below) * 0.5f, 0f), new Vector3(0.55f, h + below, 0.55f), frame);
+            lights.Add(GateBox(root.transform, "Strip" + s, new Vector3(side * (x - 0.34f), h * 0.5f + 0.2f, 0f), new Vector3(0.2f, h - 1.4f, 0.36f), glow));
+        }
+        GateBox(root.transform, "Crossbar", new Vector3(0f, h, 0f), new Vector3(2f * x + 0.55f, 0.6f, 0.55f), frame);
+        lights.Add(GateBox(root.transform, "StripTop", new Vector3(0f, h - 0.4f, 0f), new Vector3(2f * x - 0.8f, 0.2f, 0.36f), glow));
+        lights.Add(GateBox(root.transform, "RoadLine", new Vector3(0f, 0.03f, 0f), new Vector3(11.6f, 0.03f, 0.6f), glow));
+        GateBox(root.transform, "Sign", new Vector3(0f, h + 1f, 0f), new Vector3(7.2f, 1.4f, 0.35f), frame);
+
+        var labelGo = new GameObject("Label", typeof(RectTransform));
+        labelGo.transform.SetParent(root.transform, false);
+        var rt = (RectTransform)labelGo.transform;
+        rt.localPosition = new Vector3(0f, h + 1f, -0.2f); // the face the approaching rider sees (the bike rides +Z)
+        rt.sizeDelta = new Vector2(6.8f, 1.15f);
+        var label = labelGo.AddComponent<TextMeshPro>();
+        var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(AssetDatabase.GUIDToAssetPath(FontGuid));
+        if (font != null) label.font = font;
+        label.text = "CHECKPOINT";
+        label.fontStyle = FontStyles.Bold;
+        label.alignment = TextAlignmentOptions.Center;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 1f;
+        label.fontSizeMax = 12f;
+        label.characterSpacing = 6f;
+        label.color = new Color(0.55f, 0.9f, 1f);
+
+        var gate = root.AddComponent<ChaseCheckpointGate>();
+        var so = new SerializedObject(gate);
+        var arr = so.FindProperty("lights");
+        arr.arraySize = lights.Count;
+        for (int i = 0; i < lights.Count; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = lights[i];
+        so.FindProperty("label").objectReferenceValue = label;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        PrefabUtility.SaveAsPrefabAsset(root, CheckpointGatePath);
+        Object.DestroyImmediate(root);
+        report.AppendLine($"  {CheckpointGatePath}: checkpoint gate (CheckpointGate_Frame painted dark metal, CheckpointGate_Light unlit HDR cyan): posts at x ±{x} " +
+                          $"from {-below} m to {h} m, crossbar at {h} m, light strips on the posts and under the crossbar, sign 'CHECKPOINT  <metres> M' " +
+                          "(TextMeshPro, LiberationSans SDF) facing the rider, glowing line across the road; no colliders; ChaseCheckpointGate (cyan, pulse then green when passed)");
+    }
+
+    private static Renderer GateBox(Transform parent, string name, Vector3 position, Vector3 size, Material material)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = name;
+        Object.DestroyImmediate(go.GetComponent<Collider>());
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = position;
+        go.transform.localScale = size;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = material;
+        return r;
     }
 
     private static void SetMaxHealth(GameObject go, float max)
@@ -828,6 +926,7 @@ public static class ForestChaseBuilder
         dso.FindProperty("gapMarkerPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(GapSkullPath);
         dso.FindProperty("turretPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(TurretPath);
         dso.FindProperty("shellPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(ShellPath);
+        dso.FindProperty("checkpointGatePrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(CheckpointGatePath);
         dso.FindProperty("blaster").objectReferenceValue = blaster;
         dso.FindProperty("heroCameraOffset").vector3Value = HeroCameraOffset;
         dso.FindProperty("heroLookAt").vector3Value = HeroLookAt;
@@ -838,6 +937,7 @@ public static class ForestChaseBuilder
                           "tutorial log at 300 m, walker at 480 m, walker wall (blaster lesson) at 650 m, free play from 760 m; " +
                           "stages: walkers (single, pairs, columns, slaloms), logs from 1100 m, bats from 1500 m, turrets from 1900 m, rocks and ravines from 2300 m, mixed from 2800 m; " +
                           "speed 20 -> 34 m/s over 4 km; reaction window 2.1 -> 1.25 s, min 22 m; filler enemy between rows 45 -> 85 %; each blaster kill pushes the giant back 0.35 m; " +
+                          "checkpoint gates at 1100 / 1900 / 2800 m (Retry resumes there, 130 m clear road); " +
                           "turret and shell prefabs, blaster) + ChaseTutorial (blaster)");
 
         var wind = new GameObject("Ambience_ForestWind");
