@@ -93,6 +93,7 @@ public class GameStateManager : MonoBehaviour
         if (respawnScreen == null) respawnScreen = FindAnyObjectByType<RespawnScreen>(FindObjectsInactive.Include);
 
         LevelSession.Enter(gameObject.scene.name);
+        GameProgress.MarkReached(gameObject.scene.name); // opens it in the title's level select
         // A level always starts running, whatever state the previous scene was left in.
         SceneLoader.ResetGlobalState();
     }
@@ -181,8 +182,16 @@ public class GameStateManager : MonoBehaviour
     {
         if (state != GameState.Playing || playerDead) return false;
         if (stats != null) stats.Stop();
+        RecordCleared();
         SetState(GameState.Victory);
         return true;
+    }
+
+    /// <summary>Level select progress: this level is finished (best time kept) and the next one is open.</summary>
+    private void RecordCleared()
+    {
+        GameProgress.MarkCleared(gameObject.scene.name, stats != null ? stats.ElapsedTime : -1f);
+        if (HasNextLevel) GameProgress.MarkReached(nextLevelScene);
     }
 
     /// <summary>Reloads this level. The run continues: the death count is kept.</summary>
@@ -200,6 +209,8 @@ public class GameStateManager : MonoBehaviour
     public void LoadNextLevel()
     {
         if (!HasNextLevel || SceneLoader.IsLoading) return;
+        // A level that hands straight over to the next one (the lab's exit) has finished too.
+        if (state != GameState.Victory) RecordCleared();
         LevelSession.Reset();
         SceneLoader.Load(nextLevelScene);
     }

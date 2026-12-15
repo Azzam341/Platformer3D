@@ -73,6 +73,15 @@ public abstract class Health : MonoBehaviour, IDamageable, IHealth
         return true;
     }
 
+    /// <summary>Kills outright, ignoring invulnerability (a scripted death, e.g. caught by the chase's pursuer).</summary>
+    public void Kill(GameObject source = null)
+    {
+        if (isDead) return;
+        currentHealth = 0f;
+        Damaged?.Invoke(new DamageInfo(maxHealth, source, transform.position), 0f);
+        Die();
+    }
+
     /// <summary>Restores health up to the maximum. Returns the amount actually healed.</summary>
     public float Heal(float amount)
     {

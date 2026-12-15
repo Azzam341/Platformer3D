@@ -450,8 +450,8 @@ public static partial class Chapter01IntroBuilder
         var es = new GameObject("EventSystem");
         es.AddComponent<EventSystem>();
         es.AddComponent<InputSystemUIInputModule>();
-        // One player per part; the inactive one is previewed by switching which object is active.
-        foreach (var part in new[] { Part1Lab, Part2Forest })
+        // One player per part; the inactive ones are previewed by switching which object is active (Chapter 02 added 2026-12-15).
+        foreach (var part in new[] { Part1Lab, Part2Forest, ForestChaseBuilder.Chapter02 })
         {
             var go = new GameObject("ComicPlayer_" + part.Label.Replace(" ", "").Replace("(", "_").Replace(")", ""));
             var player = go.AddComponent<ComicPlayer>();
@@ -463,7 +463,7 @@ public static partial class Chapter01IntroBuilder
         }
         bool saved = EditorSceneManager.SaveScene(scene, PreviewScenePath);
         if (!string.IsNullOrEmpty(previous)) EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
-        return $"Story preview scene {PreviewScenePath} saved={saved} (camera, EventSystem, ComicPlayer_Part1_lab active and ComicPlayer_Part2_forest inactive, " +
+        return $"Story preview scene {PreviewScenePath} saved={saved} (camera, EventSystem, ComicPlayer_Part1_lab active, ComicPlayer_Part2_forest and the Chapter 02 player inactive, " +
                $"each playing its part on Start; activate the other one to preview it; R replays in the Editor). Not in the build list. Reopened {previous}.";
     }
 

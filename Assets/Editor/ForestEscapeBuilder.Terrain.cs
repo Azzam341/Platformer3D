@@ -6,9 +6,9 @@ using UnityEngine;
 /// <summary>
 /// ForestEscape terrain and level extension.
 ///
-/// The level is laid out in "design" coordinates (the original 460 m layout). Two new sections are inserted by
-/// shifting everything north of them: the waterfall pool (100 m after the gorge bridge) and the rock canyon (80 m
-/// between the pine grove and the cave-mouth arena). Build order: terrain in design space → existing sections
+/// The level is laid out in "design" coordinates (the original 460 m layout). Three new sections are inserted by
+/// shifting everything north of them: the waterfall pool (100 m after the gorge bridge), the rock canyon (80 m
+/// between the pine grove and the cave-mouth arena) and, 2026-12-14, the mossy hollow (80 m after the canyon). Build order: terrain in design space → existing sections
 /// placed → every placed object moved north by its section's shift → terrain rebuilt in world space (with the
 /// new sections' corridor and pool) → new sections, cliffs, vegetation, grass built in world space.
 ///
@@ -21,7 +21,7 @@ public static partial class ForestEscapeBuilder
     private const string TexRoot = Folder + "/Textures/";
     private const string TerrainLitMaterialPath = Folder + "/ForestTerrainLit.mat";
     private const float TerrainX0 = -100f, TerrainZ0 = -60f, TileSize = 200f, TerrainY0 = -32f, TerrainHeight = 110f;
-    private const int TilesZ = 4, HeightRes = 513, AlphaRes = 512, DetailRes = 512;
+    private const int TilesZ = 5, HeightRes = 513, AlphaRes = 512, DetailRes = 512; // 5 tiles: the level ends at z ~720 since the hollow
 
     // =================================================================================================
     // Extension: sections inserted into the design layout
@@ -29,8 +29,9 @@ public static partial class ForestEscapeBuilder
 
     private struct Insert { public float At, Length; public Insert(float at, float length) { At = at; Length = length; } }
 
-    /// <summary>Design z where a section is inserted, and its length. Everything at or after At moves north.</summary>
-    private static readonly Insert[] Inserts = { new Insert(373.5f, 100f), new Insert(403f, 80f) };
+    /// <summary>Design z where a section is inserted, and its length. Everything at or after At moves north.
+    /// The canyon and the hollow are both inserted at design z 403 (one after the other: canyon 503..583, hollow 583..663).</summary>
+    private static readonly Insert[] Inserts = { new Insert(373.5f, 100f), new Insert(403f, 80f), new Insert(403f, 80f) };
 
     private static float ShiftOf(float designZ)
     {
@@ -66,6 +67,30 @@ public static partial class ForestEscapeBuilder
         new PathPoint(0f, 580f, 8.5f, 5f, 10f),
     };
 
+    /// <summary>
+    /// Mossy hollow (world z 583..663, 2026-12-14): the path dips from the canyon into a green hollow with a deep
+    /// stream crossed on stepping stones (walkers wait on the far bank, a bat over the water), then climbs back to
+    /// the cliff top before the drop into the cave-mouth arena.
+    /// </summary>
+    private static readonly PathPoint[] HollowPath =
+    {
+        new PathPoint(0f, 588f, 8.5f, 5f, 11f),
+        new PathPoint(-2f, 597f, 7.9f, 7f, 10f),
+        new PathPoint(-3f, 608f, 7.0f, 10f, 9f),
+        new PathPoint(-1f, 619f, 6.8f, 10f, 9f),
+        new PathPoint(1f, 630f, 6.8f, 10f, 9f),
+        new PathPoint(3f, 642f, 7.4f, 9f, 9f),
+        new PathPoint(2f, 652f, 8.2f, 6f, 10f),
+        new PathPoint(0f, 659f, 8.5f, 5f, 10f),
+    };
+
+    /// <summary>The hollow's stream: deep enough that falling in is a fall (respawn on the south bank).</summary>
+    private static readonly Channel HollowStream = new Channel
+    {
+        Name = "HollowStream", Half = 4.5f, Edge = 1.5f, Floor = 3.8f, Water = 6.0f,
+        Line = new[] { new Vector2(-45f, 628f), new Vector2(-10f, 625f), new Vector2(10f, 623f), new Vector2(45f, 620f) },
+    };
+
     private static readonly Channel Pool = new Channel
     {
         Name = "WaterfallPool", Half = 11f, Edge = 2f, Floor = 3.2f, Water = 5.0f,
@@ -78,6 +103,7 @@ public static partial class ForestEscapeBuilder
         foreach (var p in DesignPath) { var q = p; q.z = W(p.z); list.Add(q); }
         list.AddRange(WaterfallPath);
         list.AddRange(CanyonPath);
+        list.AddRange(HollowPath);
         list.Sort((a, b) => a.z.CompareTo(b.z));
         return list.ToArray();
     }
@@ -88,6 +114,7 @@ public static partial class ForestEscapeBuilder
         foreach (var c in DesignChannels)
             list.Add(new Channel { Name = c.Name, Half = c.Half, Edge = c.Edge, Floor = c.Floor, Water = c.Water, Line = c.Line.Select(v => new Vector2(v.x, W(v.y))).ToArray() });
         list.Add(Pool);
+        list.Add(HollowStream);
         return list.ToArray();
     }
 
@@ -102,8 +129,9 @@ public static partial class ForestEscapeBuilder
         for (int i = 0; i < exclusions.Count; i++) exclusions[i] = (new Vector2(exclusions[i].c.x, W(exclusions[i].c.y)), exclusions[i].r);
         Physics.SyncTransforms();
         report.AppendLine($"  level extension: inserted the waterfall pool (100 m at design z {Inserts[0].At}) and the rock canyon (80 m at design z {Inserts[1].At}); " +
-                          $"{moved} placed objects moved north by their section's shift (grove +100 m, arena and cave +180 m); level now about 640 m. " +
-                          $"Positions logged above this line are design positions: add 100 m to z for design z >= {Inserts[0].At} and 180 m for z >= {Inserts[1].At}");
+                          $"and the mossy hollow (80 m, also at design z {Inserts[2].At}, after the canyon); " +
+                          $"{moved} placed objects moved north by their section's shift (grove +100 m, arena and cave +260 m); level now about 720 m. " +
+                          $"Positions logged above this line are design positions: add 100 m to z for design z >= {Inserts[0].At} and 260 m for z >= {Inserts[1].At}");
     }
 
     private static int ShiftChildren(Transform group)
@@ -264,7 +292,7 @@ public static partial class ForestEscapeBuilder
             terrains[i].SetNeighbors(null, i < terrains.Count - 1 ? terrains[i + 1] : null, null, i > 0 ? terrains[i - 1] : null);
         Physics.SyncTransforms();
         if (final)
-            report.AppendLine($"  terrain: {TilesZ} Unity Terrain tiles (Environment/Terrain/Terrain_0..3, 200 x 200 m from x {TerrainX0}, z {TerrainZ0}; heightmap {HeightRes} = 0.39 m; height range {TerrainY0}..{TerrainY0 + TerrainHeight}); " +
+            report.AppendLine($"  terrain: {TilesZ} Unity Terrain tiles (Environment/Terrain/Terrain_0..{TilesZ - 1}, 200 x 200 m from x {TerrainX0}, z {TerrainZ0}; heightmap {HeightRes} = 0.39 m; height range {TerrainY0}..{TerrainY0 + TerrainHeight}); " +
                               $"TerrainData in {TerrainFolder}; material {TerrainLitMaterialPath} (URP Terrain Lit, height blend 0.35, per-pixel normals, instanced); layers leafy_grass 3.2 m (slightly greened), forest_ground_04 3 m (the trail), " +
                               "rock_face_03 7 m (slopes over 38°), river_small_rocks 2.5 m (river beds); detail grass GrassBlades (1-2 small cards per 0.39 m cell, feathered at the trail) + GrassFlowers in the meadows (instance-count scatter, resolution 512 per tile, waving), drawn to 70 m");
     }
@@ -306,7 +334,7 @@ public static partial class ForestEscapeBuilder
         float n = Noise(x, z, 0.09f, 61f);
         grass = e < -2f ? (n > -0.15f ? 2 : 1) : 2;               // open clearings patchier, edges and slopes full
         if (e > 9f) grass = 1;
-        bool meadow = (z > 55f && z < 90f) || (z > 118f && z < 142f) || (z > 192f && z < 222f) || (z > 470f && z < 500f);
+        bool meadow = (z > 55f && z < 90f) || (z > 118f && z < 142f) || (z > 192f && z < 222f) || (z > 470f && z < 500f) || (z > 596f && z < 616f) || (z > 632f && z < 656f);
         if (meadow && Noise(x, z, 0.07f, 77f) > 0.12f && Hash01(i, j, 90 + tile) < 0.45f) flowers = 1;
     }
 
@@ -415,23 +443,32 @@ public static partial class ForestEscapeBuilder
     // Invisible boundary walls (collider-only meshes, layer Ignore Raycast)
     // =================================================================================================
 
+    /// <summary>
+    /// Invisible walls on the line BoundaryOffset outside the corridor edge (2026-12-14: rebuilt as truly vertical
+    /// walls). The line is traced through a 2 m grid with marching squares and each piece is extruded straight up
+    /// from 4 m under the ground to 40 m above the path, so no part of a wall leans and nothing can stand on it.
+    /// The old walls joined grid corners and so leaned a little in places, which a jumping player could climb.
+    /// The group carries <see cref="NonWalkableSurface"/>: the player slides off it even at a corner.
+    /// </summary>
     private static void BuildBoundary(Transform parent)
     {
-        const float x0 = -98f, x1 = 98f, z0 = -58f, z1 = 738f;
+        const float x0 = -98f, x1 = 98f, z0 = -58f, z1 = 818f;
         int nx = Mathf.RoundToInt((x1 - x0) / Cell), nz = Mathf.RoundToInt((z1 - z0) / Cell);
-        var pos = new Vector3[nx + 1, nz + 1];
-        var ce = new float[nx + 1, nz + 1];
-        var py = new float[nx + 1, nz + 1];
+        var f = new float[nx + 1, nz + 1];      // signed distance to the wall line (> 0 outside)
+        var lo = new float[nx + 1, nz + 1];     // wall bottom
+        var hi = new float[nx + 1, nz + 1];     // wall top
         for (int i = 0; i <= nx; i++)
             for (int j = 0; j <= nz; j++)
             {
                 float x = x0 + i * Cell, z = z0 + j * Cell;
                 Corridor(x, z, out float y, out float e, out _, out _);
-                ce[i, j] = e;
-                py[i, j] = y;
-                pos[i, j] = new Vector3(x, e < BoundaryOffset + 4f ? Height(x, z) : y, z);
+                f[i, j] = e - BoundaryOffset;
+                float g = Mathf.Abs(f[i, j]) < 6f ? Height(x, z) : y;
+                lo[i, j] = Mathf.Min(g, y) - 4f;
+                hi[i, j] = Mathf.Max(g, y) + 40f;
             }
-        int tris = 0;
+        parent.gameObject.AddComponent<NonWalkableSurface>();
+        int quads = 0;
         for (int cx = 0; cx < nx; cx += ChunkCells)
             for (int cz = 0; cz < nz; cz += ChunkCells)
             {
@@ -440,18 +477,46 @@ public static partial class ForestEscapeBuilder
                 for (int i = cx; i < Mathf.Min(nx, cx + ChunkCells); i++)
                     for (int j = cz; j < Mathf.Min(nz, cz + ChunkCells); j++)
                     {
-                        float mn = Mathf.Min(Mathf.Min(ce[i, j], ce[i + 1, j]), Mathf.Min(ce[i, j + 1], ce[i + 1, j + 1]));
-                        float mx = Mathf.Max(Mathf.Max(ce[i, j], ce[i + 1, j]), Mathf.Max(ce[i, j + 1], ce[i + 1, j + 1]));
-                        if (!(mn < BoundaryOffset && mx >= BoundaryOffset)) continue;
-                        Vector3 Lift(int ii, int jj)
+                        // Corners a(i,j) b(i+1,j) c(i+1,j+1) d(i,j+1); edges e0 a-b, e1 b-c, e2 c-d, e3 d-a.
+                        var ci = new[] { i, i + 1, i + 1, i };
+                        var cj = new[] { j, j, j + 1, j + 1 };
+                        int inside = 0;
+                        for (int k = 0; k < 4; k++) if (f[ci[k], cj[k]] > 0f) inside++;
+                        if (inside == 0 || inside == 4) continue;
+                        var cross = new (Vector3 p, float lo, float hi)?[4];
+                        for (int k = 0; k < 4; k++)
                         {
-                            Vector3 p = pos[ii, jj];
-                            p.y = ce[ii, jj] >= BoundaryOffset ? Mathf.Max(p.y, py[ii, jj]) + 40f : p.y - 4f;
-                            return p;
+                            int a = k, b = (k + 1) % 4;
+                            float fa = f[ci[a], cj[a]], fb = f[ci[b], cj[b]];
+                            if ((fa > 0f) == (fb > 0f)) continue;
+                            float u = fa / (fa - fb);
+                            Vector3 pa = new Vector3(x0 + ci[a] * Cell, 0f, z0 + cj[a] * Cell), pb = new Vector3(x0 + ci[b] * Cell, 0f, z0 + cj[b] * Cell);
+                            cross[k] = (Vector3.Lerp(pa, pb, u), Mathf.Lerp(lo[ci[a], cj[a]], lo[ci[b], cj[b]], u), Mathf.Lerp(hi[ci[a], cj[a]], hi[ci[b], cj[b]], u));
                         }
-                        int k = v.Count;
-                        v.Add(Lift(i, j)); v.Add(Lift(i + 1, j)); v.Add(Lift(i + 1, j + 1)); v.Add(Lift(i, j + 1));
-                        t.AddRange(new[] { k, k + 3, k + 2, k, k + 2, k + 1, k, k + 2, k + 3, k, k + 1, k + 2 });
+                        var segments = new List<(int, int)>();
+                        bool saddle = cross[0].HasValue && cross[1].HasValue && cross[2].HasValue && cross[3].HasValue;
+                        if (saddle)
+                        {
+                            float centre = (f[ci[0], cj[0]] + f[ci[1], cj[1]] + f[ci[2], cj[2]] + f[ci[3], cj[3]]) * 0.25f;
+                            if ((centre > 0f) == (f[ci[1], cj[1]] > 0f)) { segments.Add((3, 0)); segments.Add((1, 2)); }
+                            else { segments.Add((0, 1)); segments.Add((2, 3)); }
+                        }
+                        else
+                        {
+                            int first = -1;
+                            for (int k = 0; k < 4; k++)
+                                if (cross[k].HasValue) { if (first < 0) first = k; else segments.Add((first, k)); }
+                        }
+                        foreach (var (sa, sb) in segments)
+                        {
+                            var A = cross[sa].Value;
+                            var B = cross[sb].Value;
+                            int k = v.Count;
+                            v.Add(new Vector3(A.p.x, A.lo, A.p.z)); v.Add(new Vector3(B.p.x, B.lo, B.p.z));
+                            v.Add(new Vector3(B.p.x, B.hi, B.p.z)); v.Add(new Vector3(A.p.x, A.hi, A.p.z));
+                            t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3, k, k + 2, k + 1, k, k + 3, k + 2 }); // both faces
+                            quads++;
+                        }
                     }
                 if (t.Count == 0) continue;
                 var mesh = new UnityEngine.Mesh { name = $"ForestBoundary_{cx:000}_{cz:000}" };
@@ -464,10 +529,9 @@ public static partial class ForestEscapeBuilder
                 go.layer = BoundaryLayer;
                 go.transform.SetParent(parent, false);
                 go.AddComponent<MeshCollider>().sharedMesh = mesh;
-                tris += t.Count / 3;
             }
-        report.AppendLine($"  boundary: Environment/BoundaryWalls/Boundary_* collider-only meshes (layer Ignore Raycast, {tris} triangles): continuous near-vertical walls {BoundaryOffset} m outside the corridor edge, " +
-                          "from 4 m below the ground to 40 m above the path, all round the level (start and cave ends closed); the rock cliffs stand on this line");
+        report.AppendLine($"  boundary: Environment/BoundaryWalls/Boundary_* collider-only meshes (layer Ignore Raycast, NonWalkableSurface on the group): {quads} vertical wall pieces traced along the line {BoundaryOffset} m outside the corridor edge " +
+                          "(marching squares on a 2 m grid, both faces), each from 4 m below the ground to 40 m above the path, all round the level (start and cave ends closed); the rock cliffs stand on this line");
     }
 
     // =================================================================================================

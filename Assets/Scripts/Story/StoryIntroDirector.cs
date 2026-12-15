@@ -165,8 +165,8 @@ public class StoryIntroDirector : MonoBehaviour
 
     private void HideWorld()
     {
-        if (cameraRig == null) return;
-        worldCamera = cameraRig.GetComponent<Camera>();
+        // Levels without the platformer camera (the motorcycle chase) hide the main camera instead.
+        worldCamera = cameraRig != null ? cameraRig.GetComponent<Camera>() : Camera.main;
         if (worldCamera == null) return;
         // Behind an opaque comic the world need not be drawn: saves GPU on phones and in browsers.
         savedMask = worldCamera.cullingMask;

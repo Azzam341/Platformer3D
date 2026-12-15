@@ -96,6 +96,12 @@ public class PlayerJump : MonoBehaviour
         lastGroundedTime = float.NegativeInfinity;
     }
 
+    /// <summary>Caps the downward speed (e.g. while resting on steep ground the controller can't fall through).</summary>
+    public void LimitFallSpeed(float maxDownSpeed)
+    {
+        if (VerticalVelocity < -maxDownSpeed) VerticalVelocity = -maxDownSpeed;
+    }
+
     /// <summary>Called when the character hits a ceiling.</summary>
     public void CancelUpwardVelocity()
     {

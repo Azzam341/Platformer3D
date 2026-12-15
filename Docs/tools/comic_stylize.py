@@ -6,9 +6,10 @@ shadows and solid black in the deepest shadows, per-scene colour grading, painte
 drawn effects (sparks, explosion, glass shards, mist, beams, glows, damage) placed at the anchors the studio
 projected from the 3D scene. Everything is computed here: no third-party art.
 
-Usage:  py -3.13 comic_stylize.py <project root> [panel id ...]
+Usage:  py -3.13 comic_stylize.py <project root> [panel id ... | ch01 | ch02]
+        (no ids: every Chapter 01 panel; a chapter prefix such as ch02: every panel of that chapter)
 Reads   Library/StoryRenders/<id>_{color,normal,depth,mask}.png + <id>_meta.json
-Writes  Assets/Story/Chapter01/Panels/<id>.png
+Writes  Assets/Story/Chapter01/Panels/<id>.png (ch01_ ids), Assets/Story/Chapter02/Panels/<id>.png (ch02_ ids)
 """
 import json, math, os, sys
 import numpy as np
@@ -67,6 +68,11 @@ PALETTES = {
     "alert":  ((1.00, 0.42, 0.40), 0.7,  (0.20, 0.03, 0.04),  35.0,      (0.0, 0.0, 0.0),     (0.0, 0.0, 0.0),     (0.03, 0.005, 0.01)),
     "forest": ((0.72, 0.92, 0.78), 0.35, (0.30, 0.42, 0.42),  55.0,      (0.06, 0.12, 0.16),  (0.42, 0.52, 0.52),  (0.01, 0.025, 0.02)),
     "night":  ((0.50, 0.62, 0.95), 0.55, (0.08, 0.12, 0.22),  45.0,      (0.01, 0.02, 0.06),  (0.10, 0.14, 0.26),  (0.005, 0.01, 0.03)),
+    # Chapter 02 (2026-12-15): the cave, the cave under the giant's red eyes, the bright cave mouth, the daylight road
+    "cave":     ((0.55, 0.66, 0.78), 0.55, (0.02, 0.03, 0.045), 16.0,  (0.0, 0.0, 0.0),     (0.0, 0.0, 0.0),     (0.005, 0.008, 0.014)),
+    "cave_red": ((0.95, 0.50, 0.48), 0.6,  (0.06, 0.012, 0.015), 14.0, (0.0, 0.0, 0.0),     (0.0, 0.0, 0.0),     (0.02, 0.004, 0.006)),
+    "exit":     ((0.55, 0.66, 0.72), 0.5,  (0.95, 0.96, 0.86),  22.0,  (0.82, 0.92, 0.98),  (1.0, 0.98, 0.9),    (0.01, 0.015, 0.02)),
+    "day":      ((0.88, 1.00, 0.86), 0.22, (0.66, 0.76, 0.80),  110.0, (0.32, 0.54, 0.82),  (0.80, 0.88, 0.92),  (0.01, 0.025, 0.02)),
 }
 
 # ------------------------------------------------------------------ the stylization
@@ -340,6 +346,94 @@ def frost(out, x0, x1, y0, y1, strength=0.25, seed=9):
     a = np.clip(region * (0.15 + edge) * smoothstep(0.45, 0.6, n) * strength, 0, 1)
     return mix(out, np.array([0.8, 0.9, 1.0]) * np.ones_like(out), a)
 
+def lightning(out, x0, y0, x1, y1, color=(0.55, 0.88, 1.0), seed=50, width=1.0, branches=2, jag=0.18):
+    """An electric arc: a jagged bolt (midpoint displacement) with a blurred glow, a white core and thin side forks."""
+    rng = np.random.default_rng(seed)
+    W = out.shape[1]
+    def bolt(ax, ay, bx, by, depth, rough):
+        pts = [(ax, ay), (bx, by)]
+        for _ in range(depth):
+            nxt = [pts[0]]
+            for (px, py), (qx, qy) in zip(pts[:-1], pts[1:]):
+                mx, my = (px + qx) / 2, (py + qy) / 2
+                l = math.hypot(qx - px, qy - py)
+                nx, ny = -(qy - py) / (l + 1e-6), (qx - px) / (l + 1e-6)
+                off = rng.normal(0, rough * l)
+                nxt += [(mx + nx * off, my + ny * off), (qx, qy)]
+            pts = nxt
+        return pts
+    main = bolt(x0, y0, x1, y1, 6, jag)
+    forks = []
+    for _ in range(branches):
+        i = int(rng.integers(len(main) // 4, max(len(main) // 4 + 1, len(main) - 2)))
+        px, py = main[i]
+        a = math.atan2(y1 - y0, x1 - x0) + rng.choice([-1, 1]) * rng.uniform(0.4, 1.1)
+        l = math.hypot(x1 - x0, y1 - y0) * rng.uniform(0.18, 0.4)
+        forks.append(bolt(px, py, px + math.cos(a) * l, py + math.sin(a) * l, 4, jag * 1.2))
+    w = max(2, int(5 * width * W / 2048))
+    def glow_d(dr, W, H):
+        dr.line(main, fill=rgba(color, 0.55), width=w * 3, joint="curve")
+        for f in forks: dr.line(f, fill=rgba(color, 0.4), width=w * 2, joint="curve")
+    out = layer(out, glow_d, 6 * W / 2048, "add")
+    def core_d(dr, W, H):
+        dr.line(main, fill=rgba(color, 1.0), width=w * 2, joint="curve")
+        dr.line(main, fill=(255, 255, 255, 255), width=w, joint="curve")
+        for f in forks: dr.line(f, fill=(235, 250, 255, 230), width=max(1, w // 2), joint="curve")
+    return layer(out, core_d, 0)
+
+def dust(out, x0, x1, y0, y1, n, seed=60, color=(0.85, 0.85, 0.8), alpha=0.6, streak=0.0):
+    """Specks of dust (or falling grit) in a region given as fractions of the image; streak > 0 draws them falling."""
+    rng = np.random.default_rng(seed)
+    def d(dr, W, H):
+        for _ in range(n):
+            x, y = rng.uniform(x0, x1) * W, rng.uniform(y0, y1) * H
+            r = rng.uniform(1.0, 3.2) * W / 2048
+            a = rng.uniform(alpha * 0.3, alpha)
+            if streak > 0: dr.line([(x, y), (x + rng.uniform(-2, 2), y + streak * H * rng.uniform(0.4, 1.0))], fill=rgba(color, a * 0.7), width=max(1, int(r)))
+            dr.ellipse([x - r, y - r, x + r, y + r], fill=rgba(color, a))
+    return layer(out, d, 0)
+
+def smoke(out, x, y, size, seed=70, color=(0.82, 0.82, 0.8), alpha=0.85, drift=(1.0, -0.4)):
+    """Inked smoke / dust puffs drifting from (x, y)."""
+    rng = np.random.default_rng(seed)
+    W = out.shape[1]
+    ink = max(2, int(3 * W / 2048))
+    def d(dr, W, H):
+        for i in range(9):
+            t = i / 8
+            cx = x + drift[0] * size * 2.2 * t + rng.normal(0, size * 0.15)
+            cy = y + drift[1] * size * 2.2 * t + rng.normal(0, size * 0.12)
+            r = size * (0.35 + 0.55 * t) * rng.uniform(0.8, 1.15)
+            g = 1.0 - 0.25 * t
+            dr.ellipse([cx - r, cy - r * 0.8, cx + r, cy + r * 0.8], fill=rgba(tuple(c * g for c in color), alpha * (1 - 0.6 * t)), outline=(10, 10, 12, int(200 * (1 - t))), width=ink)
+    return layer(out, d, 0)
+
+def rays(out, x, y, n, length, color=(1.0, 0.98, 0.9), seed=80, strength=0.18, spread=math.pi * 2, angle=0.0):
+    """Soft light rays fanning out from (x, y)."""
+    rng = np.random.default_rng(seed)
+    def d(dr, W, H):
+        for _ in range(n):
+            a = angle + rng.uniform(-spread / 2, spread / 2)
+            l = length * rng.uniform(0.5, 1.0)
+            w = rng.uniform(0.015, 0.05) * l
+            nx, ny = -math.sin(a), math.cos(a)
+            ex, ey = x + math.cos(a) * l, y + math.sin(a) * l
+            dr.polygon([(x, y), (ex + nx * w, ey + ny * w), (ex - nx * w, ey - ny * w)], fill=rgba(color, rng.uniform(strength * 0.4, strength)))
+    return layer(out, d, out.shape[1] * 0.01, "add")
+
+def focus_lines(out, x, y, n, r0, r1, seed=90, color=(0.02, 0.02, 0.03), alpha=0.7):
+    """Manga focus lines converging on (x, y) from the frame edge."""
+    rng = np.random.default_rng(seed)
+    def d(dr, W, H):
+        for _ in range(n):
+            a = rng.uniform(0, 2 * math.pi)
+            a0 = r0 * rng.uniform(0.9, 1.3); a1 = r1
+            w = rng.uniform(2, 9) * W / 2048
+            dr.polygon([(x + math.cos(a) * a0, y + math.sin(a) * a0),
+                        (x + math.cos(a + w / a1) * a1, y + math.sin(a + w / a1) * a1),
+                        (x + math.cos(a - w / a1) * a1, y + math.sin(a - w / a1) * a1)], fill=rgba(color, rng.uniform(alpha * 0.5, alpha)))
+    return layer(out, d, 0)
+
 def vignette(out, strength=0.45):
     H, W, _ = out.shape
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -461,7 +555,97 @@ def recipe(pid, meta, out, bg, figure, depth):
         out = darken(out, 0.85)
         out = glow(out, x, y, 240 * s, (0.35, 0.7, 1.0), 0.75)
         out = glow(out, x, y, 70 * s, (0.85, 0.95, 1.0), 1.0)
-    return vignette(out, 0.4)  # no film grain: the halftone already textures the image, and grain doubles the PNG size
+    elif pid.startswith("ch02_"):
+        out = recipe02(pid, meta, out, s)
+        if pid == "ch02_12_hero":
+            return vignette(out, 0.15)   # dissolves into the live view: no heavy framing
+    return vignette(out, 0.4)
+
+# ------------------------------------------------------------------ Chapter 02: "The Awakening" (2026-12-15)
+RED_EYE = (1.0, 0.16, 0.08)
+SPARK = (0.55, 0.88, 1.0)
+LAMP = (1.0, 0.93, 0.72)
+
+def eyes02(meta, out, W, H, s, size=14, outer=90, strength=1.0):
+    for n in ("eyeL", "eyeR"):
+        p = px(meta, n, W, H)
+        if p:
+            out = glow(out, p[0], p[1], outer * s, RED_EYE, 0.55 * strength)
+            out = glow(out, p[0], p[1], size * s, (1.0, 0.55, 0.4), 1.0 * strength)
+    return out
+
+def recipe02(pid, meta, out, s):
+    H, W, _ = out.shape
+    if pid == "ch02_01_cave":
+        x, y = A(meta, "crack", W, H, (0.5, 0.0))
+        gx, gy = A(meta, "giant", W, H)
+        out = beam(out, x, y, gx, H * 0.98, 14 * s, 260 * s, (0.8, 0.9, 1.0), 0.2)
+        out = glow(out, x, y, 50 * s, (0.85, 0.92, 1.0), 0.8)
+        out = dust(out, gx / W - 0.12, gx / W + 0.12, 0.05, 0.9, 140, 61, (0.85, 0.9, 1.0), 0.55)
+        out = mist(out, 0.72, 1.0, 0.25, (0.35, 0.42, 0.5), 62)
+    elif pid == "ch02_02_dormant":
+        out = beam(out, W * 0.38, -20 * s, W * 0.42, H * 0.95, 40 * s, 360 * s, (0.8, 0.9, 1.0), 0.14)
+        out = dust(out, 0.15, 0.75, 0.0, 0.9, 170, 63, (0.85, 0.9, 1.0), 0.5)
+        out = mist(out, 0.8, 1.0, 0.3, (0.3, 0.36, 0.42), 64)
+    elif pid == "ch02_03_contact":
+        x, y = A(meta, "touch", W, H)
+        out = glow(out, x, y, 120 * s, (0.6, 0.8, 1.0), 0.35)
+        out = focus_lines(out, x, y, 46, 260 * s, 1400 * s, 65, (0.02, 0.02, 0.03), 0.45)
+        out = dust(out, 0.0, 1.0, 0.0, 1.0, 90, 66, (0.85, 0.9, 1.0), 0.4)
+    elif pid == "ch02_04_awaken":
+        out = darken(out, 0.85)
+        p = px(meta, "eyes", W, H)
+        if p: out = focus_lines(out, p[0], p[1], 70, 300 * s, 1800 * s, 67, (0.03, 0.0, 0.0), 0.55)
+        out = eyes02(meta, out, W, H, s, 22, 140, 1.2)
+        out = dust(out, 0.0, 1.0, 0.0, 0.8, 160, 68, (0.8, 0.72, 0.65), 0.7, 0.05)
+    elif pid == "ch02_05_threat":
+        out = eyes02(meta, out, W, H, s, 16, 110, 1.1)
+        out = dust(out, 0.0, 1.0, 0.0, 0.7, 120, 69, (0.75, 0.6, 0.55), 0.55, 0.03)
+        out = mist(out, 0.85, 1.0, 0.25, (0.2, 0.05, 0.05), 70)
+    elif pid == "ch02_06_chase":
+        out = speed_lines(out, 0.0, 1.0, 110, (1.0, 0.85, 0.8), 71, 0.35)
+        out = eyes02(meta, out, W, H, s, 12, 80, 1.0)
+        x, y = A(meta, "giantFoot", W, H)
+        out = smoke(out, x, y, 70 * s, 72, (0.55, 0.45, 0.42), 0.8, (-1.2, -0.3))
+        out = smoke(out, x + 40 * s, y, 60 * s, 73, (0.55, 0.45, 0.42), 0.75, (1.2, -0.35))
+    elif pid == "ch02_07_exit":
+        x, y = A(meta, "mouth", W, H)
+        out = glow(out, x, y, 420 * s, (1.0, 0.98, 0.9), 0.55)
+        out = rays(out, x, y, 26, 1500 * s, (1.0, 0.97, 0.88), 74, 0.16)
+    elif pid == "ch02_08b_wreck":
+        out = dust(out, 0.0, 1.0, 0.0, 1.0, 60, 75, (0.9, 0.88, 0.8), 0.35)
+    elif pid in ("ch02_09_spark", "ch02_09b_spark_lit"):
+        lit = pid.endswith("lit")
+        hx, hy = A(meta, "hand", W, H)
+        for i, target in enumerate(("tank", "engine", "lamp", "seat")):
+            p = px(meta, target, W, H)
+            if p and (lit or i < 3):
+                out = lightning(out, hx, hy, p[0], p[1], SPARK, 76 + i + (10 if lit else 0), 0.9 if i else 1.2, 2, 0.2)
+        out = glow(out, hx, hy, 90 * s, SPARK, 0.4)
+        out = glow(out, hx, hy, 22 * s, (0.9, 0.97, 1.0), 0.9)
+        out = sparks(out, hx, hy, 14, 160 * s, SPARK, 81)
+        if lit:
+            lx, ly = A(meta, "lamp", W, H)
+            out = glow(out, lx, ly, 150 * s, LAMP, 0.55)
+            out = glow(out, lx, ly, 36 * s, (1.0, 1.0, 0.95), 0.9)
+    elif pid == "ch02_10_engine":
+        lx, ly = A(meta, "lamp", W, H)
+        out = rays(out, lx, ly, 18, 1100 * s, LAMP, 82, 0.2)
+        out = glow(out, lx, ly, 340 * s, LAMP, 0.6)
+        out = glow(out, lx, ly, 90 * s, (1.0, 1.0, 0.96), 1.0)
+        ex, ey = A(meta, "exhaust", W, H, (0.2, 0.8))
+        out = smoke(out, ex, ey, 90 * s, 83, (0.75, 0.75, 0.75), 0.8, (-0.6, -0.5))
+    elif pid == "ch02_11_mount":
+        lx, ly = A(meta, "lamp", W, H)
+        out = glow(out, lx, ly, 160 * s, LAMP, 0.55)
+    elif pid == "ch02_11b_look_back":
+        out = eyes02(meta, out, W, H, s, 12, 80, 1.0)
+        out = speed_lines(out, 0.0, 1.0, 60, (1.0, 1.0, 1.0), 84, 0.2)
+    elif pid == "ch02_12_hero":
+        lx, ly = A(meta, "lamp", W, H)
+        out = glow(out, lx, ly, 70 * s, LAMP, 0.5)
+        out = eyes02(meta, out, W, H, s, 8, 40, 0.7)
+    return out  # no film grain: the halftone already textures the image, and grain doubles the PNG size
 
 OPTS = {
     "ch01_02_chambers": {"silhouette_x": [(0.0, 0.79)]},
@@ -470,14 +654,23 @@ OPTS = {
     "ch01_07a_advance": {"rim": (1.0, 0.25, 0.2)},
     "ch01_10b_pursuer": {"haze": 1.4},
     "ch01_12b_powered": {"haze_start": 1.0},
+    "ch02_07_exit": {"silhouette_x": [(0.0, 1.0)], "haze_start": 4.0},
+    "ch02_12_hero": {"ink": 0.85, "dots": 0.7},
 }
 
 def main(root, ids):
     folder = os.path.join(root, "Library", "StoryRenders")
-    if not ids:
-        ids = sorted(f[:-10] for f in os.listdir(folder) if f.endswith("_meta.json") and f.startswith("ch01_"))
-    outdir = os.path.join(root, "Assets", "Story", "Chapter01", "Panels")
-    for pid in ids:
+    if not ids: ids = ["ch01"]
+    picked = []
+    for a in ids:
+        if a in ("ch01", "ch02"):
+            picked += sorted(f[:-10] for f in os.listdir(folder) if f.endswith("_meta.json") and f.startswith(a + "_"))
+        else:
+            picked.append(a)
+    for pid in picked:
+        chapter = "Chapter02" if pid.startswith("ch02_") else "Chapter01"
+        outdir = os.path.join(root, "Assets", "Story", chapter, "Panels")
+        os.makedirs(outdir, exist_ok=True)
         meta, col, nor, depth, msk = load(root, pid)
         out, bg, figure, depth = stylize(meta, col, nor, depth, msk, OPTS.get(pid, {}))
         out = recipe(pid, meta, out, bg, figure, depth)

@@ -298,7 +298,7 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 1.5, y: 0.5, z: 1.5}
-  m_Center: {x: 0, y: 0.3, z: 0.1}
+  m_Center: {x: 0, y: 0.3, z: 0.35}
 --- !u!54 &3661609786253972868
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -448,13 +448,19 @@ MonoBehaviour:
   target: {fileID: 0}
   detectionRange: 15
   loseRange: 22
-  stopDistance: 0.9
+  stopDistance: 1.2
+  separationDistance: 2
+  separationSpeed: 2.5
+  slideOffSpeed: 4.5
   moveSpeed: 1.9
   accelerationTime: 0.25
   turnSpeed: 170
   holdHeadingRadius: 1.2
   overheadHeight: 0.4
   gravity: -25
+  avoidLedges: 0
+  ledgeProbeDistance: 0.6
+  maxStepDown: 0.45
   startDormant: 0
   knockback:
     strength: 1

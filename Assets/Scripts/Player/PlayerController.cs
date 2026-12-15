@@ -15,6 +15,16 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Camera whose yaw defines 'forward' for movement. Defaults to Camera.main.")]
     [SerializeField] private Transform cameraTransform;
 
+    [Header("Steep ground")]
+    [Tooltip("Ground steeper than the CharacterController's Slope Limit, any NonWalkableSurface (invisible walls, cliff " +
+             "rocks) and the top of an enemy are not ground: the player can't jump off them and slides off them. " +
+             "Stops wall and cliff climbing by repeated jumps.")]
+    [SerializeField] private bool slideOffSteepGround = true;
+    [Tooltip("Horizontal speed (m/s) the player is pushed off steep ground with.")]
+    [SerializeField, Range(0f, 20f)] private float steepSlideSpeed = 5f;
+    [Tooltip("Fastest fall (m/s) while resting on steep ground, so sliding off a ledge doesn't start at full fall speed.")]
+    [SerializeField, Range(1f, 30f)] private float steepMaxFallSpeed = 6f;
+
     public PlayerInputHandler Input => input;
     public PlayerMovement Movement { get; private set; }
     public PlayerJump Jump { get; private set; }
@@ -31,8 +41,16 @@ public class PlayerController : MonoBehaviour
     public PlayerWeaponMode WeaponMode { get; private set; }
     public bool IsGrounded { get; private set; }
     public bool IsDead { get; private set; }
+    /// <summary>True while resting on steep / non-walkable ground (sliding off it, not grounded).</summary>
+    public bool OnSteepGround => onSteep;
 
     private CharacterController characterController;
+    // Contacts under the capsule reported by this frame's Move (OnControllerColliderHit).
+    private bool walkableContact, steepContact;
+    private Vector3 steepNormal;
+    private Collider steepCollider;
+    private bool onSteep;
+    private Vector3 steepPush;
 
     private void Awake()
     {
@@ -89,7 +107,7 @@ public class PlayerController : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
-        IsGrounded = characterController.isGrounded;
+        IsGrounded = characterController.isGrounded && !onSteep;
 
         // While dead every control input reads as zero; physics (gravity, landing) still runs.
         bool alive = !IsDead;
@@ -128,12 +146,17 @@ public class PlayerController : MonoBehaviour
 
         Vector3 horizontal = Movement.Tick(move, sprint, cameraYaw, IsGrounded, dt,
             hovering ? Hover.AirControl : -1f, allowRotation);
+        if (onSteep && characterController.isGrounded) Jump.LimitFallSpeed(steepMaxFallSpeed);
         float vertical = Jump.Tick(IsGrounded, jumpPressed, jumpHeld, jumpReleased, dt, Hover);
         if (Knockback != null) horizontal += Knockback.Tick(dt);
+        if (onSteep) horizontal += steepPush * steepSlideSpeed; // pushed off the wall / rock / enemy
 
+        walkableContact = steepContact = false;
+        steepCollider = null;
         CollisionFlags flags = characterController.Move((horizontal + Vector3.up * vertical) * dt);
         if ((flags & CollisionFlags.Above) != 0) Jump.CancelUpwardVelocity();
-        IsGrounded = characterController.isGrounded;
+        onSteep = slideOffSteepGround && EvaluateSteepGround();
+        IsGrounded = characterController.isGrounded && !onSteep;
         if (IsGrounded && hovering)
         {
             Hover.ForceStop(); // landed this frame: hover ends immediately
@@ -152,5 +175,57 @@ public class PlayerController : MonoBehaviour
             IsHovering = hovering,
         };
         StateMachine.Evaluate(ctx, dt);
+    }
+
+    /// <summary>Centre of the capsule's lower hemisphere (world).</summary>
+    private Vector3 BottomSphereCentre()
+    {
+        var cc = characterController;
+        return transform.TransformPoint(cc.center) + Vector3.down * Mathf.Max(0f, cc.height * 0.5f - cc.radius) * transform.lossyScale.y;
+    }
+
+    private bool IsWalkable(Collider c, Vector3 normal) =>
+        !(c is CharacterController) && !NonWalkableSurface.Is(c) && Vector3.Angle(normal, Vector3.up) <= characterController.slopeLimit + 2f;
+
+    /// <summary>Collects the contacts under the capsule during Move: walkable ground, or steep / non-walkable ground.</summary>
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        if (hit.collider == null || hit.collider.transform.IsChildOf(transform)) return;
+        if (hit.point.y > BottomSphereCentre().y + 0.02f) return; // a wall at body height, not the ground
+        if (IsWalkable(hit.collider, hit.normal)) { walkableContact = true; return; }
+        if (!steepContact || hit.normal.y > steepNormal.y)
+        {
+            steepContact = true;
+            steepNormal = hit.normal;
+            steepCollider = hit.collider;
+        }
+    }
+
+    /// <summary>
+    /// True when the CharacterController rests only on steep or non-walkable ground. A capsule's contact normal leans
+    /// over at an edge, so it only counts as steep if a ray straight down from the feet doesn't find walkable ground
+    /// within step reach either (stepping up a kerb or standing near a ledge's edge is still ground).
+    /// Sets <see cref="steepPush"/>: the horizontal direction off the slope / wall / enemy.
+    /// </summary>
+    private bool EvaluateSteepGround()
+    {
+        if (!characterController.isGrounded || walkableContact || !steepContact) return false;
+        var cc = characterController;
+        float scale = transform.lossyScale.y;
+        Vector3 bottom = BottomSphereCentre();
+        if (Physics.Raycast(bottom, Vector3.down, out RaycastHit ground, (cc.radius + cc.stepOffset + 0.15f) * scale, ~0, QueryTriggerInteraction.Ignore)
+            && !ground.collider.transform.IsChildOf(transform) && IsWalkable(ground.collider, ground.normal))
+            return false;
+
+        Vector3 push = Vector3.ProjectOnPlane(Vector3.down, steepNormal); // down the slope
+        push.y = 0f;
+        if (push.sqrMagnitude < 0.01f && steepCollider != null) // a flat top (rock, enemy): straight off its middle
+        {
+            push = transform.position - steepCollider.bounds.center;
+            push.y = 0f;
+        }
+        if (push.sqrMagnitude < 1e-4f) push = -transform.forward;
+        steepPush = push.normalized;
+        return true;
     }
 }

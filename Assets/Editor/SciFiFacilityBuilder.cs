@@ -813,8 +813,21 @@ public static class SciFiFacilityBuilder
     private static void Pillar(Transform parent, string name, Vector3 center)
     {
         // Wall_Cube_01_Round occupies local x -2..0, z 0..2 (round 2 x 2 x 4 m column); two stacked reach the 8 m ceiling.
-        Place("Prefabs/Walls/Wall_Cube_01_Round", parent, center + new Vector3(1f, 0f, -1f), 0f, name);
-        Place("Prefabs/Walls/Wall_Cube_01_Round", parent, center + new Vector3(1f, 4f, -1f), 0f, name + "_Upper");
+        // The kit piece's own colliders cover only its curved face; a convex collider of its mesh makes it solid
+        // (2026-12-14, owner: the pillars were not solid). LabFixes applies the same to the saved scene.
+        SolidPiece(Place("Prefabs/Walls/Wall_Cube_01_Round", parent, center + new Vector3(1f, 0f, -1f), 0f, name));
+        SolidPiece(Place("Prefabs/Walls/Wall_Cube_01_Round", parent, center + new Vector3(1f, 4f, -1f), 0f, name + "_Upper"));
+    }
+
+    private static void SolidPiece(GameObject go)
+    {
+        foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh == null || mf.GetComponent<MeshRenderer>() == null) continue;
+            var mc = mf.gameObject.AddComponent<MeshCollider>();
+            mc.sharedMesh = mf.sharedMesh;
+            mc.convex = true;
+        }
     }
 
     private static void Decal(Transform parent, string symbol, Vector3 position, Quaternion rotation, float scale, string name = null)

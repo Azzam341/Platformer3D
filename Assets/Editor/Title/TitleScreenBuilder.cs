@@ -15,7 +15,8 @@ using UnityEngine.UI;
 /// Builds the 3D title screen in Assets/Scenes/TitleScreen.unity: a dark corner of the lab where pod 06 stands broken
 /// open (shattered glass tube, fallen strut, hanging cables that spark, mist, a puddle of coolant), with a bank of
 /// monitors behind it showing the robot's schematics (half plating, half machinery: make_title_schematics.py) and
-/// lab readouts. A slow camera drifts across the set (TitleCameraDrift) behind the menu: Play, Controls, Quit.
+/// lab readouts. A slow camera drifts across the set (TitleCameraDrift) behind the menu: Play, Levels (level select,
+/// 2026-12-15), Controls, Settings, Quit.
 ///
 ///   1. Render Schematic Passes (TitleSchematicShots) → Library/StoryRenders/title_*
 ///   (then)  py -3.13 Docs/tools/make_title_schematics.py &lt;project&gt; → Assets/Level/Title/Screens
@@ -630,13 +631,15 @@ public static class TitleScreenBuilder
         sub.fontStyle = FontStyles.Italic;
         Place(sub.rectTransform, new Vector2(0f, 1f), new Vector2(142f, -428f), new Vector2(900f, 50f));
 
-        var play = MenuButton(menu, "PlayButton", "PLAY", liberation, new Vector2(140f, -580f));
-        var controls = MenuButton(menu, "ControlsButton", "CONTROLS", liberation, new Vector2(140f, -670f));
-        var settings = MenuButton(menu, "SettingsButton", "SETTINGS", liberation, new Vector2(140f, -760f));
-        var quit = MenuButton(menu, "QuitButton", "QUIT", liberation, new Vector2(140f, -850f));
-        Chain(play, controls, settings, quit);
+        var play = MenuButton(menu, "PlayButton", "PLAY", liberation, new Vector2(140f, -566f));
+        var levels = MenuButton(menu, "LevelsButton", "LEVELS", liberation, new Vector2(140f, -652f));
+        var controls = MenuButton(menu, "ControlsButton", "CONTROLS", liberation, new Vector2(140f, -738f));
+        var settings = MenuButton(menu, "SettingsButton", "SETTINGS", liberation, new Vector2(140f, -824f));
+        var quit = MenuButton(menu, "QuitButton", "QUIT", liberation, new Vector2(140f, -910f));
+        Chain(play, levels, controls, settings, quit);
 
         var (panel, back) = ControlsPanel(root.transform, liberation, anton);
+        var (levelsPanel, levelSelect, levelsBack) = LevelSelectPanel(root.transform, liberation, anton);
 
         // Settings: the shared panel (built at runtime by SettingsMenu), drawn over everything else on this canvas.
         var settingsRt = UI("SettingsMenu", root.transform);
@@ -650,6 +653,10 @@ public static class TitleScreenBuilder
         var so = new SerializedObject(titleScreen);
         so.FindProperty("gameScene").stringValue = gameScene;
         so.FindProperty("playButton").objectReferenceValue = play;
+        so.FindProperty("levelsButton").objectReferenceValue = levels;
+        so.FindProperty("levelsPanel").objectReferenceValue = levelsPanel;
+        so.FindProperty("levelSelect").objectReferenceValue = levelSelect;
+        so.FindProperty("levelsBackButton").objectReferenceValue = levelsBack;
         so.FindProperty("controlsButton").objectReferenceValue = controls;
         so.FindProperty("settingsButton").objectReferenceValue = settings;
         so.FindProperty("settingsMenu").objectReferenceValue = settingsMenu;
@@ -659,9 +666,10 @@ public static class TitleScreenBuilder
         so.FindProperty("menuGroup").objectReferenceValue = menuGroup;
         so.ApplyModifiedPropertiesWithoutUndo();
         panel.gameObject.SetActive(false);
+        levelsPanel.gameObject.SetActive(false);
         report.AppendLine("  TitleCanvas (overlay, sort 10, 1920x1080 match 0.5): left shade gradient; Menu (CanvasGroup, fades in): kicker 'CHAPTER 01 - THE LAST ONE', " +
-                          "title 'UNIT 06' (Anton 140), accent bar, tagline 'Six were created. One was left behind.', buttons PLAY / CONTROLS / SETTINGS / QUIT (explicit up/down navigation); SettingsMenu; " +
-                          "ControlsPanel (UIPanel, 3 columns incl. weapon switch, Back); TitleScreen wired");
+                          "title 'UNIT 06' (Anton 140), accent bar, tagline 'Six were created. One was left behind.', buttons PLAY / LEVELS / CONTROLS / SETTINGS / QUIT (y -566..-910, 86 apart, explicit up/down navigation); SettingsMenu; " +
+                          "ControlsPanel (UIPanel, 3 columns incl. weapon switch, Back); LevelSelectPanel (see below); TitleScreen wired");
     }
 
     private static Button MenuButton(RectTransform parent, string name, string label, TMP_FontAsset font, Vector2 pos)
@@ -772,6 +780,163 @@ public static class TitleScreenBuilder
         pso.FindProperty("window").objectReferenceValue = window;
         pso.ApplyModifiedPropertiesWithoutUndo();
         return (panel, back);
+    }
+
+    /// <summary>
+    /// Level select (2026-12-15): dimmed full-screen panel with a window of one card per level in
+    /// <see cref="LevelSelectSetup.Levels"/> (thumbnail, chapter, name, objective, status), and Back.
+    /// Each card is a button that starts its level; LevelSelectMenu opens / locks them from the saved progress.
+    /// </summary>
+    private static (UIPanel, LevelSelectMenu, Button) LevelSelectPanel(Transform parent, TMP_FontAsset font, TMP_FontAsset heading)
+    {
+        var rt = UI("LevelSelectPanel", parent);
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+        var dim = rt.gameObject.AddComponent<Image>();
+        dim.color = new Color(0.005f, 0.012f, 0.02f, 0.82f);
+        var panel = rt.gameObject.AddComponent<UIPanel>();
+        var select = rt.gameObject.AddComponent<LevelSelectMenu>();
+
+        const float windowW = 1600f, windowH = 860f;
+        var window = UI("Window", rt);
+        window.anchorMin = window.anchorMax = new Vector2(0.5f, 0.5f);
+        window.sizeDelta = new Vector2(windowW, windowH);
+        window.gameObject.AddComponent<Image>().color = new Color(0.03f, 0.06f, 0.09f, 1f);
+        var edge = UI("TopEdge", window);
+        edge.anchorMin = new Vector2(0f, 1f);
+        edge.anchorMax = new Vector2(1f, 1f);
+        edge.sizeDelta = new Vector2(0f, 4f);
+        edge.anchoredPosition = new Vector2(0f, -2f);
+        edge.gameObject.AddComponent<Image>().color = new Color(0.35f, 0.88f, 1f, 0.9f);
+        var title = Text("Title", window, "SELECT LEVEL", heading, 64f, Color.white, TextAlignmentOptions.TopLeft);
+        Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(60f, -40f), new Vector2(800f, 90f));
+        string hintText = LevelSelectSetup.LockUnreachedLevels
+            ? "A level opens once you have reached it in the story. Each one starts with its part of the story (skippable)."
+            : "Each level starts with its part of the story (skippable). Finished levels show CLEARED and your best time.";
+        var hint = Text("Hint", window, hintText, font, 24f, new Color(0.55f, 0.66f, 0.75f), TextAlignmentOptions.TopLeft);
+        Place(hint.rectTransform, new Vector2(0f, 1f), new Vector2(62f, -122f), new Vector2(1480f, 36f));
+
+        var levels = LevelSelectSetup.Levels;
+        int n = levels.Length;
+        const float gap = 40f, top = -184f, cardH = 540f;
+        float cardW = Mathf.Min(720f, (windowW - 120f - gap * (n - 1)) / n);
+        float x0 = (windowW - (n * cardW + (n - 1) * gap)) * 0.5f;
+        float thumbW = cardW - 16f, thumbH = thumbW * 440f / 1024f;
+        var buttons = new Button[n];
+        var lso = new SerializedObject(select);
+        lso.FindProperty("lockUnreached").boolValue = LevelSelectSetup.LockUnreachedLevels;
+        var cards = lso.FindProperty("cards");
+        cards.arraySize = n;
+        var cardReport = new StringBuilder();
+        for (int i = 0; i < n; i++)
+        {
+            var level = levels[i];
+            var card = UI("Card_" + level.Scene, window);
+            Place(card, new Vector2(0f, 1f), new Vector2(x0 + i * (cardW + gap), top), new Vector2(cardW, cardH));
+            var frame = card.gameObject.AddComponent<Image>();
+            frame.color = Color.white;
+            var b = card.gameObject.AddComponent<Button>();
+            b.targetGraphic = frame;
+            // The button tints only a 4 px frame (the body on top stays dark), so the selection reads as a cyan
+            // outline and the card's cyan kicker text keeps its contrast.
+            var colors = b.colors;
+            colors.normalColor = new Color(0.13f, 0.21f, 0.28f, 1f);
+            colors.highlightedColor = new Color(0.35f, 0.88f, 1f, 1f);
+            colors.selectedColor = new Color(0.35f, 0.88f, 1f, 1f);
+            colors.pressedColor = new Color(0.22f, 0.65f, 0.82f, 1f);
+            colors.disabledColor = new Color(0.08f, 0.09f, 0.1f, 1f);
+            colors.fadeDuration = 0.08f;
+            b.colors = colors;
+            buttons[i] = b;
+            var body = UI("Body", card);
+            body.anchorMin = Vector2.zero;
+            body.anchorMax = Vector2.one;
+            body.offsetMin = new Vector2(4f, 4f);
+            body.offsetMax = new Vector2(-4f, -4f);
+            var bodyImg = body.gameObject.AddComponent<Image>();
+            bodyImg.color = new Color(0.04f, 0.08f, 0.12f, 1f);
+            bodyImg.raycastTarget = false;
+
+            var thumbRt = UI("Thumbnail", card);
+            thumbRt.anchorMin = thumbRt.anchorMax = thumbRt.pivot = new Vector2(0.5f, 1f);
+            thumbRt.sizeDelta = new Vector2(thumbW, thumbH);
+            thumbRt.anchoredPosition = new Vector2(0f, -8f);
+            var thumb = thumbRt.gameObject.AddComponent<Image>();
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(LevelSelectSetup.ThumbPath(level.Scene));
+            thumb.sprite = sprite;
+            thumb.color = sprite != null ? Color.white : new Color(0.08f, 0.12f, 0.16f, 1f);
+            thumb.raycastTarget = false;
+
+            var lockRt = UI("Locked", thumbRt);
+            lockRt.anchorMin = Vector2.zero;
+            lockRt.anchorMax = Vector2.one;
+            lockRt.offsetMin = lockRt.offsetMax = Vector2.zero;
+            var lockImg = lockRt.gameObject.AddComponent<Image>();
+            lockImg.color = new Color(0.01f, 0.015f, 0.02f, 0.78f);
+            lockImg.raycastTarget = false;
+            var lockText = Text("Label", lockRt, "LOCKED", heading, 60f, new Color(1f, 0.55f, 0.45f), TextAlignmentOptions.Center);
+            lockText.characterSpacing = 8f;
+            lockText.rectTransform.anchorMin = Vector2.zero;
+            lockText.rectTransform.anchorMax = Vector2.one;
+            lockText.rectTransform.offsetMin = lockText.rectTransform.offsetMax = Vector2.zero;
+
+            float y = -(8f + thumbH);
+            var kicker = Text("Kicker", card, level.Kicker, font, 24f, new Color(0.45f, 0.85f, 1f), TextAlignmentOptions.TopLeft);
+            kicker.characterSpacing = 8f;
+            kicker.fontStyle = FontStyles.Bold;
+            Place(kicker.rectTransform, new Vector2(0f, 1f), new Vector2(26f, y - 18f), new Vector2(cardW - 52f, 32f));
+            var name = Text("Name", card, level.Name, heading, 58f, Color.white, TextAlignmentOptions.TopLeft);
+            name.characterSpacing = 4f;
+            name.enableAutoSizing = true; // narrower cards with three or more levels
+            name.fontSizeMin = 36f;
+            name.fontSizeMax = 58f;
+            Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(24f, y - 50f), new Vector2(cardW - 48f, 72f));
+            var objective = Text("Objective", card, level.Objective, font, 24f, new Color(0.62f, 0.78f, 0.9f), TextAlignmentOptions.TopLeft);
+            objective.textWrappingMode = TextWrappingModes.Normal; // up to two lines
+            Place(objective.rectTransform, new Vector2(0f, 1f), new Vector2(26f, y - 124f), new Vector2(cardW - 52f, 68f));
+            var status = Text("Status", card, "NOT CLEARED YET", font, 24f, new Color(0.62f, 0.78f, 0.9f), TextAlignmentOptions.BottomLeft);
+            status.fontStyle = FontStyles.Bold;
+            status.characterSpacing = 4f;
+            Place(status.rectTransform, new Vector2(0f, 0f), new Vector2(26f, 22f), new Vector2(cardW - 52f, 34f));
+
+            var el = cards.GetArrayElementAtIndex(i);
+            el.FindPropertyRelative("scene").stringValue = level.Scene;
+            el.FindPropertyRelative("button").objectReferenceValue = b;
+            el.FindPropertyRelative("status").objectReferenceValue = status;
+            el.FindPropertyRelative("lockOverlay").objectReferenceValue = lockRt.gameObject;
+            el.FindPropertyRelative("alwaysOpen").boolValue = level.AlwaysOpen;
+            el.FindPropertyRelative("openWhenGunFound").boolValue = level.OpenWhenGunFound;
+            el.FindPropertyRelative("showBestDistance").boolValue = level.ShowBestDistance;
+            cardReport.Append($"Card_{level.Scene} ({level.Kicker} / {level.Name}, thumbnail {(sprite != null ? LevelSelectSetup.ThumbPath(level.Scene) : "MISSING: run Title > 3")}{(level.AlwaysOpen ? ", always open" : "")}{(level.OpenWhenGunFound ? ", opens once the blaster is found" : "")}{(level.ShowBestDistance ? ", status shows the best distance" : "")}); ");
+        }
+        lso.ApplyModifiedPropertiesWithoutUndo();
+
+        var back = MenuButton(window, "BackButton", "BACK", font, Vector2.zero);
+        var brt = (RectTransform)back.transform;
+        brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(1f, 0f);
+        brt.anchoredPosition = new Vector2(-50f, 40f);
+        brt.sizeDelta = new Vector2(300f, 72f);
+
+        // Navigation: cards left / right, down to Back; Back up to the first card.
+        for (int i = 0; i < n; i++)
+            buttons[i].navigation = new Navigation
+            {
+                mode = Navigation.Mode.Explicit,
+                selectOnLeft = i > 0 ? buttons[i - 1] : null,
+                selectOnRight = i < n - 1 ? buttons[i + 1] : null,
+                selectOnDown = back,
+            };
+        back.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = n > 0 ? buttons[0] : null };
+
+        var pso = new SerializedObject(panel);
+        pso.FindProperty("firstSelected").objectReferenceValue = back;
+        pso.FindProperty("window").objectReferenceValue = window;
+        pso.ApplyModifiedPropertiesWithoutUndo();
+        report.AppendLine($"  LevelSelectPanel (UIPanel + LevelSelectMenu, lockUnreached {LevelSelectSetup.LockUnreachedLevels}): dim 0.82, window {windowW} x {windowH} with cyan top edge, title 'SELECT LEVEL' (Anton 64), hint line; " +
+                          $"{n} cards {cardW:F0} x {cardH} (button tints a 4 px frame: dim normal / cyan selected / dark disabled, dark body; thumbnail {thumbW:F0} x {thumbH:F0}, LOCKED overlay, kicker, name Anton 58, objective, status line): {cardReport}" +
+                          "Back (bottom right, 300 x 72); navigation cards left/right, down to Back, Back up to the first card");
+        return (panel, select, back);
     }
 
     private static Sprite GradientSprite()

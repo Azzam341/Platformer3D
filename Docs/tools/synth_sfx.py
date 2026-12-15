@@ -6,6 +6,9 @@ Usage: py -3.13 synth_sfx.py <output folder>          (all sounds)
        py -3.13 synth_sfx.py <output folder> turret   (only the cannon turret: lock-on, fire, shell explosion, reload, hurt, death)
        py -3.13 synth_sfx.py <output folder> forest   (ForestEscape ambience: river, wind, distant lab alarm, cave drone, cave ending swell)
        py -3.13 synth_sfx.py <output folder> story    (Chapter 01 intro comic: one clip per on-screen action, story_*.wav)
+       py -3.13 synth_sfx.py <output folder> pickups  (blaster overheat / cooled / dry click, health and energy-cell pickups)
+       py -3.13 synth_sfx.py <output folder> story2   (Chapter 02 comic: tap, k-chunk, the giant's power-up and voice, stomp, zzzt, engine)
+       py -3.13 synth_sfx.py <output folder> chase    (motorcycle chase: engine loop, the giant's stomps, roar and grab)
 """
 import math, os, sys, wave
 import numpy as np
@@ -330,6 +333,56 @@ def mode_switch(to_gun):
     f = sweep(500, 1100, n) if to_gun else sweep(900, 450, n)
     servo = bandpass(osc_saw(f), 1200, 1.5) * env_ad(n, 0.1, 3) * 0.6
     return finish(click + servo, -8)
+
+# ------------------------------------------------------------------ blaster heat / ammo and pickups (2026-12-14)
+def gun_overheat():
+    """Overheat: a sharp metallic tick, a hot vent hiss that fades, and a falling power-down whine."""
+    n = int(1.1 * SR)
+    tick = modal(n, 2300, [1.0, 2.7, 4.1], [0.03, 0.02, 0.015], [0.6, 0.3, 0.2]) * 0.5
+    hiss = bandpass(noise(n), sweep(5200, 2600, n), 0.9) * env_ad(n, 0.02, 1.6) * 0.9
+    whine = osc_saw(sweep(1400, 260, n)) * env_ad(n, 0.01, 2.2) * 0.25
+    whine = one_pole_lp(whine, 3000)
+    return finish(tick + hiss + whine, -4)
+
+def gun_cooled():
+    """Cooled down: two soft rising blips, the blaster is ready again."""
+    n = int(0.3 * SR)
+    half = n // 2
+    f = np.where(np.arange(n) < half, 990.0, 1480.0)
+    x = osc_sine(f) * 0.7 + osc_sine(f * 2) * 0.12
+    env = np.concatenate([env_ad(half, 0.04, 2.5), env_ad(n - half, 0.04, 2.0)])
+    return finish(x * env, -11)
+
+def gun_dry():
+    """Empty: a dry trigger click with a tiny electrical fizzle, no shot."""
+    n = int(0.16 * SR)
+    click = one_pole_hp(noise(n), 2500) * env_exp(n, 0.004, 0.0003)
+    clack = modal(n, 1700, [1.0, 2.3], [0.02, 0.012], [0.5, 0.2]) * 0.4
+    fizz = crackle(n, 300, 0.001) * env_exp(n, 0.03) * 0.25
+    return finish(click + clack + fizz, -9)
+
+def pickup_health():
+    """Repair kit: a warm rising arpeggio (C E G C) with a soft shimmer."""
+    notes = [523.25, 659.25, 783.99, 1046.5]
+    step = int(0.075 * SR)
+    n = step * len(notes) + int(0.35 * SR)
+    x = np.zeros(n)
+    for i, f in enumerate(notes):
+        m = n - i * step
+        tone = (osc_sine(np.full(m, f)) * 0.7 + osc_sine(np.full(m, f * 2.01)) * 0.15) * env_exp(m, 0.22, 0.004)
+        x[i * step:] += tone
+    shimmer = bandpass(noise(n), 7000, 2.0) * env_ad(n, 0.3, 2.0) * 0.08
+    return finish(x + shimmer, -6)
+
+def pickup_ammo():
+    """Energy cell: a quick electric charge-up sweep and a bright click."""
+    n = int(0.32 * SR)
+    f = sweep(320, 1900, n)
+    charge = (osc_square(f, 0.3) * 0.4 + osc_sine(f * 1.5) * 0.4) * env_ad(n, 0.6, 2.5)
+    charge = one_pole_lp(charge, 5000)
+    click = one_pole_hp(noise(n), 3500) * env_exp(n, 0.005, 0.0005) * 0.5
+    zap = crackle(n, 500, 0.0012) * env_exp(n, 0.06) * 0.25
+    return finish(charge + click + zap, -7)
 
 # ------------------------------------------------------------------ bat enemy
 def chirp(n, f0, f1, vibrato=0.0, rate=40.0):
@@ -742,6 +795,177 @@ def story_first_shot():
         tail += _at(one_pole_lp(x[: int(0.4 * SR)], 1500) * g, n, d)
     return finish(x + tail, -0.5, drive=1.8, fade_out=0.2)
 
+# ------------------------------------------------------------------ Chapter 02 (the awakening) and the motorcycle chase (2026-12-15)
+def ch2_tap():
+    """TAP: a small metal fingertip on old armour plate: a light tick and a dull hollow ring."""
+    n = int(0.55 * SR)
+    tick = one_pole_hp(noise(n), 3000) * env_exp(n, 0.003, 0.0002) * 0.6
+    ring = modal(n, 310, [1.0, 2.41, 3.93, 5.2], [0.22, 0.12, 0.07, 0.05], [0.6, 0.35, 0.2, 0.12]) * 0.55
+    return finish(tick + ring, -7)
+
+def ch2_kchunk():
+    """K-CHUNK!: a heavy latch slams home, then the power comes on with a deep thunk and a rising hum."""
+    n = int(1.6 * SR)
+    k = int(0.12 * SR)
+    latch1 = modal(n, 180, PLATE[:6], [0.12, 0.09, 0.07, 0.05, 0.04, 0.03], [1, 0.7, 0.5, 0.4, 0.3, 0.2]) * env_exp(n, 0.2)
+    latch2 = np.zeros(n); latch2[k:] = (modal(n - k, 120, PLATE[:6], [0.25, 0.18, 0.12, 0.08, 0.06, 0.05], [1, 0.8, 0.6, 0.4, 0.3, 0.2]) * 1.2)
+    boom = np.zeros(n); boom[k:] = thump(n - k, 90, 30, 0.25) * 1.4
+    hum_f = sweep(40, 85, n)
+    hum = (osc_saw(hum_f) * 0.5 + osc_sine(hum_f * 2) * 0.3) * env_ad(n, 0.5, 1.5) * 0.35
+    hum = one_pole_lp(hum, 900)
+    return finish(latch1 * 0.6 + latch2 + boom + hum, -1, drive=1.3)
+
+def ch2_mech_power():
+    """The giant's systems come up: a deep rising whine with servo chatter."""
+    n = int(1.8 * SR)
+    f = sweep(60, 420, n)
+    whine = (osc_saw(f) * 0.4 + osc_square(f * 0.5, 0.4) * 0.3) * env_ad(n, 0.7, 1.2)
+    whine = bandpass(whine, f * 2.2, 1.2) * 0.7
+    chatter = crackle(n, 60, 0.004) * env_ad(n, 0.5, 1.0) * 0.3
+    return finish(whine + chatter, -4)
+
+def _formant(src, f1, f2, n):
+    return bandpass(src, f1, 4.0) * 1.0 + bandpass(src, f2, 6.0) * 0.6
+
+def ch2_mech_voice():
+    """"Survival of the fittest." as a menacing mechanical voice: a deep buzzing source shaped syllable by syllable
+    (sur-vi-val of the fit-test) with vowel formants and hissed consonants, ring-modulated and crushed. No recorded voice."""
+    syl = [  # (consonant, vowel F1, F2, seconds)
+        ("s", 500, 1300, 0.30), ("v", 300, 2200, 0.20), ("v", 700, 1200, 0.32),
+        ("", 500, 900, 0.16), ("d", 600, 1200, 0.14), ("f", 300, 2200, 0.24), ("t", 500, 1800, 0.42)]
+    gap = int(0.05 * SR)
+    total = sum(int(d * SR) + gap for *_, d in syl) + int(0.5 * SR)
+    out = np.zeros(total)
+    pos = int(0.05 * SR)
+    for i, (c, f1, f2, d) in enumerate(syl):
+        n = int(d * SR)
+        f0 = 68 - i * 2.0 + 6 * np.sin(np.linspace(0, 3, n))
+        src = osc_saw(f0) * 0.7 + osc_square(f0 * 0.5, 0.3) * 0.3
+        voiced = _formant(src, f1, f2, n) * env_ad(n, 0.12, 1.2)
+        seg = voiced
+        cn = int(0.07 * SR)
+        if c in ("s", "f"):
+            hiss = one_pole_hp(noise(cn), 3500 if c == "s" else 1800) * env_ad(cn, 0.3, 1.5) * 0.5
+            seg = np.concatenate([hiss, seg])
+        elif c in ("t", "d"):
+            click = one_pole_hp(noise(int(0.02 * SR)), 2500) * env_exp(int(0.02 * SR), 0.004) * 0.7
+            seg = np.concatenate([click, seg])
+        elif c == "v":
+            buzz = bandpass(osc_saw(np.full(cn, 70.0)), 250, 2) * env_ad(cn, 0.3, 1.2) * 0.5
+            seg = np.concatenate([buzz, seg])
+        end = min(total, pos + len(seg))
+        out[pos:end] += seg[: end - pos]
+        pos = end + gap
+    t = np.arange(total) / SR
+    ring = out * (0.6 + 0.4 * np.sin(2 * np.pi * 41 * t))
+    crushed = np.round(ring * 24) / 24
+    low = one_pole_lp(out, 300) * 0.5
+    return finish(crushed * 0.8 + low, -2, drive=1.2)
+
+def ch2_stomp(v=0):
+    """A giant metal foot hits rock: a deep boom, a clank of plates and grit."""
+    n = int(0.9 * SR)
+    boom = thump(n, 70 - 8 * v, 26, 0.3) * 1.5
+    clank = modal(n, 140 + 15 * v, PLATE[:5], [0.18, 0.12, 0.09, 0.06, 0.05], [1, 0.7, 0.5, 0.35, 0.25]) * env_exp(n, 0.25) * 0.5
+    grit = one_pole_lp(noise(n), 1800) * env_exp(n, 0.12) * 0.35
+    return finish(boom + clank + grit, -1, drive=1.4)
+
+def ch2_zzzt():
+    """ZZZT!: an electric arc jumping from the robot's hand into the dead machine."""
+    n = int(0.9 * SR)
+    buzz_f = 120 + 40 * np.sin(np.linspace(0, 40, n))
+    buzz = osc_square(buzz_f, 0.2) * env_ad(n, 0.05, 1.5) * 0.4
+    arc = crackle(n, 1800, 0.0008) * env_ad(n, 0.03, 1.2) * 0.9
+    sizzle = one_pole_hp(noise(n), 5000) * env_ad(n, 0.02, 2.0) * 0.4
+    return finish(buzz + arc + sizzle, -3)
+
+def ch2_krrr_chnk():
+    """KRRR-CHNK!: the old engine cranks, coughs, and catches."""
+    n = int(1.6 * SR)
+    t = np.arange(n) / SR
+    crank_n = int(0.9 * SR)
+    crank = np.zeros(n)
+    rate = 9.0
+    pulses = (np.sin(2 * np.pi * rate * t[:crank_n]) > 0.6).astype(float)
+    crank[:crank_n] = one_pole_lp(noise(crank_n), 900) * pulses * 0.7 + osc_saw(np.full(crank_n, 55.0)) * pulses * 0.25
+    catch_ = np.zeros(n)
+    k = crank_n
+    catch_[k:] = modal(n - k, 220, PLATE[:5], [0.08, 0.06, 0.05, 0.04, 0.03], [1, .7, .5, .3, .2]) * 0.6 + thump(n - k, 120, 50, 0.1) * 0.8
+    idle_f = 38 + 6 * np.sin(2 * np.pi * 3 * t[k:])
+    catch_[k:] += osc_saw(idle_f) * env_ad(n - k, 0.05, 1.0) * 0.35
+    return finish(crank + catch_, -2, drive=1.2)
+
+def ch2_engine_start():
+    """VRRRMMM: the engine revs up hard."""
+    n = int(1.4 * SR)
+    f = np.concatenate([sweep(40, 140, int(0.6 * SR)), sweep(140, 95, n - int(0.6 * SR))])
+    body = (osc_saw(f) * 0.5 + osc_square(f * 0.5, 0.35) * 0.4 + osc_saw(f * 2.02) * 0.15) * env_ad(n, 0.04, 0.9)
+    body = one_pole_lp(body, 2400)
+    rasp = bandpass(noise(n), f * 6, 2) * env_ad(n, 0.05, 1.0) * 0.3
+    return finish(body + rasp, -2, drive=1.5)
+
+def ch2_cave_loop():
+    """Deep cave air: a low drone, slow wind and an occasional drip. Seamless 8 s loop."""
+    total = int(8.0 * SR); xf = int(0.5 * SR); n = total + xf
+    t = np.arange(n) / SR
+    drone = osc_sine(np.full(n, 43.0)) * 0.25 + osc_sine(np.full(n, 64.5)) * 0.12
+    air = one_pole_lp(noise(n), 300) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.13 * t)) * 0.5
+    drips = np.zeros(n)
+    for at in (1.3, 3.9, 5.2, 7.1):
+        i = int(at * SR); m = int(0.25 * SR)
+        drips[i:i + m] += osc_sine(sweep(1800, 900, m)) * env_exp(m, 0.03) * 0.25
+    return finish(loopify(drone + air + drips, total, xf), -10)
+
+def chase_engine_loop():
+    """Motorcycle engine at a steady throttle (pitched with speed in game). Seamless 2 s loop."""
+    total = int(2.0 * SR); xf = int(0.2 * SR); n = total + xf
+    t = np.arange(n) / SR
+    f0 = 52 + 1.5 * np.sin(2 * np.pi * 0.5 * t)
+    body = osc_saw(f0) * 0.45 + osc_square(f0 * 0.5, 0.3) * 0.35 + osc_saw(f0 * 2.01) * 0.15
+    body = one_pole_lp(body, 1600)
+    firing = 0.75 + 0.25 * np.sin(2 * np.pi * f0 * 0.5 * t) ** 2
+    rasp = bandpass(noise(n), 600, 1.5) * 0.12
+    return finish(loopify(body * firing + rasp, total, xf), -6)
+
+def chase_mech_roar():
+    """The giant gains on you: a grinding mechanical roar."""
+    n = int(1.3 * SR)
+    f = 70 + 25 * np.sin(np.linspace(0, 18, n)) + sweep(1, 30, n)
+    growl = (osc_saw(f) * 0.6 + osc_square(f * 1.5, 0.3) * 0.3) * env_ad(n, 0.15, 1.2)
+    growl = bandpass(growl, 500 + 300 * np.sin(np.linspace(0, 6, n)), 1.0)
+    screech = osc_sine(sweep(900, 600, n)) * env_ad(n, 0.2, 1.5) * 0.15
+    return finish(growl + screech, -3, drive=1.3)
+
+def chase_mech_grab():
+    """Caught: a huge metal hand closes on the bike."""
+    n = int(1.0 * SR)
+    clang = modal(n, 160, PLATE, [0.4, 0.3, 0.25, 0.2, 0.15, 0.12, 0.1, 0.08, 0.07, 0.06], [1, .8, .7, .6, .5, .4, .35, .3, .25, .2]) * 0.6
+    crunch = crackle(n, 400, 0.003) * env_exp(n, 0.3) * 0.6
+    boom = thump(n, 90, 35, 0.2) * 1.2
+    return finish(clang + crunch + boom, -1, drive=1.3)
+
+def chapter02_sounds():
+    return [
+        ("story2_tap", ch2_tap()),
+        ("story2_kchunk", ch2_kchunk()),
+        ("story2_mech_power", ch2_mech_power()),
+        ("story2_mech_voice", ch2_mech_voice()),
+        ("story2_stomp", ch2_stomp(0)),
+        ("story2_zzzt", ch2_zzzt()),
+        ("story2_krrr_chnk", ch2_krrr_chnk()),
+        ("story2_engine_start", ch2_engine_start()),
+        ("story2_cave_loop", ch2_cave_loop()),
+    ]
+
+def chase_sounds():
+    return [
+        ("chase_engine_loop", chase_engine_loop()),
+        ("chase_mech_stomp_01", ch2_stomp(0)),
+        ("chase_mech_stomp_02", ch2_stomp(1)),
+        ("chase_mech_roar", chase_mech_roar()),
+        ("chase_mech_grab", chase_mech_grab()),
+    ]
+
 def story_sounds():
     return [
         ("story_lab_hum_loop", story_lab_hum_loop()),
@@ -772,6 +996,19 @@ if __name__ == "__main__":
     os.makedirs(out, exist_ok=True)
     if len(sys.argv) > 2 and sys.argv[2] == "story":
         for name, x in story_sounds(): write(out, name, x)
+        sys.exit(0)
+    if len(sys.argv) > 2 and sys.argv[2] == "story2":
+        for name, x in chapter02_sounds(): write(out, name, x)
+        sys.exit(0)
+    if len(sys.argv) > 2 and sys.argv[2] == "chase":
+        for name, x in chase_sounds(): write(out, name, x)
+        sys.exit(0)
+    if len(sys.argv) > 2 and sys.argv[2] == "pickups":
+        write(out, "gun_overheat", gun_overheat())
+        write(out, "gun_cooled", gun_cooled())
+        write(out, "gun_dry", gun_dry())
+        write(out, "pickup_health", pickup_health())
+        write(out, "pickup_ammo", pickup_ammo())
         sys.exit(0)
     if len(sys.argv) > 2 and sys.argv[2] == "forest":
         write(out, "river_loop", river_loop())

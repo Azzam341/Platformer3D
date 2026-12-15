@@ -6,16 +6,18 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Title screen menu: Play starts a new game in the first level (the lab, which opens with the Chapter 01 story),
+/// Levels opens the level select (<see cref="LevelSelectMenu"/>: any level reached so far, started with its story),
 /// Controls opens the controls reference, Settings opens the settings panel (graphics, audio, controls, gameplay),
 /// Quit exits (stops Play mode in the Editor; hidden in a browser).
 /// Works with mouse/touch and with keyboard/gamepad navigation (Play is selected on start). Escape / B / Start close
-/// the controls or settings panel. The menu fades in after a short delay, while the 3D set's camera pushes in.
+/// the controls, level select or settings panel. The menu fades in after a short delay, while the 3D set's camera pushes in.
 /// </summary>
 public class TitleScreen : MonoBehaviour
 {
     [Tooltip("First level, loaded by Play. Must be in File > Build Profiles scene list.")]
     [SerializeField] private string gameScene = "SciFiFacility";
     [SerializeField] private Button playButton;
+    [SerializeField] private Button levelsButton;
     [SerializeField] private Button controlsButton;
     [SerializeField] private Button settingsButton;
     [SerializeField] private Button quitButton;
@@ -23,6 +25,11 @@ public class TitleScreen : MonoBehaviour
     [Header("Controls panel (optional)")]
     [SerializeField] private UIPanel controlsPanel;
     [SerializeField] private Button controlsBackButton;
+
+    [Header("Level select panel (optional)")]
+    [SerializeField] private UIPanel levelsPanel;
+    [SerializeField] private LevelSelectMenu levelSelect;
+    [SerializeField] private Button levelsBackButton;
 
     [Header("Settings panel (optional)")]
     [SerializeField] private SettingsMenu settingsMenu;
@@ -68,6 +75,8 @@ public class TitleScreen : MonoBehaviour
     {
         back.Enable();
         if (playButton != null) playButton.onClick.AddListener(Play);
+        if (levelsButton != null) levelsButton.onClick.AddListener(OpenLevels);
+        if (levelsBackButton != null) levelsBackButton.onClick.AddListener(CloseLevels);
         if (controlsButton != null) controlsButton.onClick.AddListener(OpenControls);
         if (settingsButton != null) settingsButton.onClick.AddListener(OpenSettings);
         if (quitButton != null) quitButton.onClick.AddListener(Quit);
@@ -79,6 +88,8 @@ public class TitleScreen : MonoBehaviour
     {
         back.Disable();
         if (playButton != null) playButton.onClick.RemoveListener(Play);
+        if (levelsButton != null) levelsButton.onClick.RemoveListener(OpenLevels);
+        if (levelsBackButton != null) levelsBackButton.onClick.RemoveListener(CloseLevels);
         if (controlsButton != null) controlsButton.onClick.RemoveListener(OpenControls);
         if (settingsButton != null) settingsButton.onClick.RemoveListener(OpenSettings);
         if (quitButton != null) quitButton.onClick.RemoveListener(Quit);
@@ -91,6 +102,7 @@ public class TitleScreen : MonoBehaviour
     private void Start()
     {
         if (controlsPanel != null) controlsPanel.Hide();
+        if (levelsPanel != null) levelsPanel.Hide();
         Select(playButton);
     }
 
@@ -104,6 +116,7 @@ public class TitleScreen : MonoBehaviour
         if (back.WasPressedThisFrame())
         {
             if (ControlsOpen) CloseControls();
+            else if (LevelsOpen) CloseLevels();
             else if (SettingsOpen) settingsMenu.Back();
         }
         // Keep a button selected for keyboard and gamepad (a mouse click on empty space clears the selection).
@@ -113,8 +126,9 @@ public class TitleScreen : MonoBehaviour
     }
 
     private bool ControlsOpen => controlsPanel != null && controlsPanel.IsVisible;
+    private bool LevelsOpen => levelsPanel != null && levelsPanel.IsVisible;
     private bool SettingsOpen => settingsMenu != null && settingsMenu.IsOpen;
-    private bool PanelOpen => ControlsOpen || SettingsOpen;
+    private bool PanelOpen => ControlsOpen || LevelsOpen || SettingsOpen;
 
     /// <summary>New game: a fresh run of the game scene, loaded with a fade.</summary>
     public void Play()
@@ -122,6 +136,28 @@ public class TitleScreen : MonoBehaviour
         if (SceneLoader.IsLoading) return;
         LevelSession.Reset();
         SceneLoader.Load(gameScene);
+    }
+
+    /// <summary>Opens the level select with the furthest open level selected.</summary>
+    public void OpenLevels()
+    {
+        if (levelsPanel == null || SceneLoader.IsLoading) return;
+        if (menuGroup != null) { menuGroup.alpha = 0f; menuGroup.interactable = false; }
+        Selectable first = levelsBackButton;
+        if (levelSelect != null)
+        {
+            levelSelect.Refresh();
+            if (levelSelect.DefaultSelection != null) first = levelSelect.DefaultSelection;
+        }
+        levelsPanel.Show(first);
+    }
+
+    public void CloseLevels()
+    {
+        if (levelsPanel == null) return;
+        levelsPanel.Hide();
+        if (menuGroup != null) { menuGroup.alpha = 1f; menuGroup.interactable = true; }
+        Select(levelsButton);
     }
 
     public void OpenControls()

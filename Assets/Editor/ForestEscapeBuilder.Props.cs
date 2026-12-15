@@ -13,8 +13,10 @@ public static partial class ForestEscapeBuilder
     private const string SkyHdri = "kloofendal_48d_partly_cloudy_puresky";
     private const string SkyMaterialPathHD = Folder + "/ForestSky.mat";
     private const string WaterMaterialPathHD = Folder + "/RiverWater.mat";
+    private const string PoolWaterMaterialPath = Folder + "/PoolWater.mat";
+    private const string WaterShader = "Platformer3D/Flowing Water";
 
-    private static Material rockFaceMat, mossyRockMat, planksMat, barkMat, logEndMat, ropeMat, metalMat, chainMat, riverWaterMat, waterfallMat, leavesMat;
+    private static Material rockFaceMat, mossyRockMat, planksMat, barkMat, logEndMat, ropeMat, metalMat, chainMat, riverWaterMat, poolWaterMat, waterfallMat, leavesMat;
     private static readonly List<Vector3> placedRocks = new List<Vector3>();
     private static UnityEngine.Mesh[] bushMeshes;
 
@@ -59,27 +61,11 @@ public static partial class ForestEscapeBuilder
             m.SetOverrideTag("RenderType", "TransparentCutout");
             m.renderQueue = (int)RenderQueue.AlphaTest;
         });
-        // River water: the Polytope water shader with natural colours and a generated HD normal map.
-        var pt = AssetDatabase.LoadAssetAtPath<Material>(WaterMaterialPath);
-        riverWaterMat = AssetDatabase.LoadAssetAtPath<Material>(WaterMaterialPathHD);
-        if (riverWaterMat == null)
-        {
-            riverWaterMat = new Material(pt) { name = "RiverWater" };
-            AssetDatabase.CreateAsset(riverWaterMat, WaterMaterialPathHD);
-        }
-        riverWaterMat.shader = pt.shader;
-        riverWaterMat.SetColor("_DeepColor", new Color(0.04f, 0.14f, 0.14f, 0.96f));
-        riverWaterMat.SetColor("_ShallowColor", new Color(0.20f, 0.34f, 0.28f, 0.7f));
-        riverWaterMat.SetFloat("_Depth", 0.9f);
-        riverWaterMat.SetFloat("_DepthStrength", 0.85f);
-        riverWaterMat.SetFloat("_Smootness", 0.7f);
-        riverWaterMat.SetFloat("_Mettalic", 0.05f);
-        riverWaterMat.SetTexture("_NormalMapTexture", Generated("WaterNormal.png"));
-        riverWaterMat.SetFloat("_NormalMapWavesSpeed", 0.12f);
-        riverWaterMat.SetFloat("_NormalMapsWavesSize", 3.5f);
-        riverWaterMat.SetColor("_FoamColor", new Color(0.85f, 0.92f, 0.9f, 0.6f));
-        riverWaterMat.SetFloat("_FoamAmount", 0.22f);
-        EditorUtility.SetDirty(riverWaterMat);
+        // Water (2026-12-14): our own Flowing Water shader. The Polytope water shader needs the camera depth and opaque
+        // textures and showed no water in game (rafts seemed to float on nothing). Ripples and foam now drift
+        // downstream along each water strip: the rivers and the hollow's stream flow, the pool barely moves.
+        riverWaterMat = MaterialAsset(WaterMaterialPathHD, WaterShader, m => WaterSetup(m, 0.9f, 0.55f, 0.3f, 3.5f));
+        poolWaterMat = MaterialAsset(PoolWaterMaterialPath, WaterShader, m => WaterSetup(m, 0.12f, 0.6f, 0.05f, 4.5f));
         waterfallMat = MaterialAsset(Folder + "/Waterfall.mat", "Universal Render Pipeline/Unlit", m =>
         {
             m.SetTexture("_BaseMap", Generated("WaterfallStreaks.png"));
@@ -92,9 +78,33 @@ public static partial class ForestEscapeBuilder
         leavesMat = AssetDatabase.LoadAssetAtPath<Material>(LeavesMaterialPath);
         bushMeshes = new[] { BushMesh(301), BushMesh(302), BushMesh(303) };
         report.AppendLine("  HD materials (Assets/Level/Forest): RockFace / MossyRock / BridgePlanks / LogBark (URP Lit with CC0 Poly Haven rock_face_03, mossy_rock, weathered_planks, pine_bark: " +
-                          "2K colour + normal + mask maps for metallic/smoothness/occlusion), LogEnd, Rope, FenceMetal, ChainLink (alpha-clipped, both sides), RiverWater (Polytope water shader, " +
-                          "natural deep/shallow colours, generated 1K normal map), Waterfall (URP Unlit transparent streaks); leaf-card bush meshes x3 (ForestTreeLeaves)");
+                          "2K colour + normal + mask maps for metallic/smoothness/occlusion), LogEnd, Rope, FenceMetal, ChainLink (alpha-clipped, both sides), RiverWater / PoolWater (Platformer3D/Flowing Water: " +
+                          "flow 0.9 / 0.12 m/s, shallow-to-deep colour across the strip, sky reflection, sun glint, bank foam, generated 1K wave normal map), Waterfall (URP Unlit transparent streaks); leaf-card bush meshes x3 (ForestTreeLeaves)");
     }
+
+    private static void WaterSetup(Material m, float flow, float bankFoam, float streaks, float waveSize)
+    {
+        m.SetColor("_ShallowColor", new Color(0.24f, 0.40f, 0.36f, 1f));
+        m.SetColor("_DeepColor", new Color(0.03f, 0.13f, 0.15f, 1f));
+        m.SetFloat("_Alpha", 0.9f);
+        m.SetFloat("_EdgeAlpha", 0.62f);
+        m.SetTexture("_NormalMap", Generated("WaterNormal.png"));
+        m.SetFloat("_WaveScale", waveSize);
+        m.SetFloat("_NormalStrength", 0.75f);
+        m.SetFloat("_FlowSpeed", flow);
+        m.SetFloat("_ReflectionStrength", 0.85f);
+        m.SetFloat("_FresnelBias", 0.04f);
+        m.SetFloat("_SpecPower", 260f);
+        m.SetFloat("_SpecStrength", 1.4f);
+        m.SetColor("_FoamColor", new Color(0.88f, 0.94f, 0.93f, 1f));
+        m.SetFloat("_BankFoam", bankFoam);
+        m.SetFloat("_StreamFoam", streaks);
+        m.SetFloat("_FoamScale", 7f);
+        m.renderQueue = (int)RenderQueue.Transparent - 10;
+    }
+
+    /// <summary>Water material for a channel: the pool is still, everything else flows.</summary>
+    private static Material WaterFor(Channel c) => c.Name == "WaterfallPool" ? poolWaterMat : riverWaterMat;
 
     private static Material LitMaterial(string name, string slug, float smoothness)
     {
@@ -444,14 +454,16 @@ public static partial class ForestEscapeBuilder
     // =================================================================================================
 
     private static bool RockySection(float z) =>
-        z < 12f || (z > 224f && z < 274f) || (z > 300f && z < 340f) || (z > 362f && z < 470f) || z > 500f;
+        z < 12f || (z > 224f && z < 274f) || (z > 300f && z < 340f) || (z > 362f && z < 470f) || (z > 500f && z < 586f) || z > 660f;
 
     private static void BuildRockCliffs(Transform parent)
     {
         placedRocks.Clear();
         var edge = Group("CorridorCliffs", parent);
+        edge.gameObject.AddComponent<NonWalkableSurface>(); // the cliff line is the level's edge: never ground
         var walls = Group("ChannelWalls", parent);
         var banks = Group("RiverBanks", parent);
+        int pushed = 0, dropped = 0, wallsLeftOut = 0;
         string[] tall = { MT + "rock_set_02", MT + "rock_set_02", MT + "rock_set_01", MT + "rock_set_04" };
         var rr = new System.Random(77);
         float Rnd() => (float)rr.NextDouble();
@@ -487,7 +499,11 @@ public static partial class ForestEscapeBuilder
                     float yaw = Mathf.Atan2(-normal.x * side, -normal.y * side) * Mathf.Rad2Deg + (Rnd() - 0.5f) * 50f;
                     var rock = Prop(tall[rr.Next(tall.Length)], edge, g - Vector3.up * yScale * 0.45f, yaw, scale, null, keepCollider: true, scaleY: yScale);
                     rock.transform.rotation *= Quaternion.Euler((Rnd() - 0.5f) * 12f, 0f, (Rnd() - 0.5f) * 12f);
-                    placedRocks.Add(g);
+                    // 2026-12-14: no part of a cliff rock may reach into the corridor (they used to block the path).
+                    int fit = PushOutOfCorridor(rock, normal * side, 0.4f, yScale * 0.45f);
+                    if (fit < 0) { Object.DestroyImmediate(rock); dropped++; continue; }
+                    if (fit > 0) pushed++;
+                    placedRocks.Add(rock.transform.position);
                     edgeCount++;
                     if (!rocky) continue;
                     // Rocky stretches: more rows up the slope behind, so the valley side reads as a cliff face.
@@ -501,7 +517,10 @@ public static partial class ForestEscapeBuilder
                         float y2 = s2 * (1.2f + Rnd() * 0.6f);
                         var back = Prop(tall[rr.Next(tall.Length)], edge, gq - Vector3.up * y2 * 0.55f, yaw + (Rnd() - 0.5f) * 40f, s2, null, keepCollider: false, scaleY: y2);
                         back.transform.rotation *= Quaternion.Euler((Rnd() - 0.5f) * 14f, 0f, (Rnd() - 0.5f) * 14f);
-                        placedRocks.Add(gq);
+                        int fitBack = PushOutOfCorridor(back, normal * side, 1.2f, y2 * 0.55f);
+                        if (fitBack < 0) { Object.DestroyImmediate(back); dropped++; continue; }
+                        if (fitBack > 0) pushed++;
+                        placedRocks.Add(back.transform.position);
                         edgeCount++;
                     }
                 }
@@ -536,6 +555,10 @@ public static partial class ForestEscapeBuilder
                             float yaw = Mathf.Atan2(-normal.x * side, -normal.y * side) * Mathf.Rad2Deg + (Rnd() - 0.5f) * 40f;
                             var rock = Prop(tall[rr.Next(tall.Length)], walls, new Vector3(p.x, y, p.y), yaw, scale, null, keepCollider: false, scaleY: scale * (1.2f + Rnd() * 0.5f));
                             rock.transform.rotation *= Quaternion.Euler((Rnd() - 0.5f) * 16f, 0f, (Rnd() - 0.5f) * 16f);
+                            // 2026-12-14: a wall rock that rises above the path inside the corridor (the ravine ledges,
+                            // the bridge heads) blocks the way: leave it out; the rows lower down still line the wall.
+                            Footprint(rock, out float wallEdge, out _, out _);
+                            if (wallEdge < 0.4f) { Object.DestroyImmediate(rock); wallsLeftOut++; continue; }
                             wallCount++;
                         }
                     }
@@ -569,8 +592,105 @@ public static partial class ForestEscapeBuilder
                 }
             }
         }
+        report.AppendLine($"  rock cliffs path clearance (2026-12-14): every corridor-edge rock is measured from its mesh; {pushed} were moved straight out until no visible part reaches within 0.4 m (front row) / 1.2 m (back rows) of the corridor edge, " +
+                          $"{dropped} that could not fit were left out; {wallsLeftOut} gorge / ravine wall rocks left out because they rose above the path inside the corridor; the CorridorCliffs group is a NonWalkableSurface (the player slides off it)");
         report.AppendLine($"  rock cliffs (Jermesa rock_set_01/02/04): {edgeCount} along the corridor edges standing on the boundary line (collision meshes kept: the visible edge is the wall; " +
                           $"continuous in rocky stretches, outcrops between trees in the forest), {wallCount} in rows down the gorge and ravine walls, {bankCount} half-sunk boulders on the river and pool banks");
+    }
+
+    // =================================================================================================
+    // Path clearance (2026-12-14): rocks measured from their meshes, kept out of the corridor / the trail lane
+    // =================================================================================================
+
+    private static readonly Dictionary<UnityEngine.Mesh, Vector3[]> vertexCache = new Dictionary<UnityEngine.Mesh, Vector3[]>();
+
+    /// <summary>
+    /// The visible part of an object (mesh vertices above the walking height under them): its smallest distance
+    /// outside the corridor edge (negative = inside the corridor), its smallest distance to the path's centre line,
+    /// and the vertex that is nearest that centre line.
+    /// </summary>
+    private static void Footprint(GameObject go, out float minEdge, out float minCentre, out Vector3 nearest)
+    {
+        minEdge = minCentre = float.MaxValue;
+        nearest = go.transform.position;
+        foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+        {
+            var mesh = mf.sharedMesh;
+            if (mesh == null) continue;
+            if (!vertexCache.TryGetValue(mesh, out var verts)) vertexCache[mesh] = verts = mesh.vertices;
+            var m = mf.transform.localToWorldMatrix;
+            for (int i = 0; i < verts.Length; i += 2)
+            {
+                Vector3 w = m.MultiplyPoint3x4(verts[i]);
+                Corridor(w.x, w.z, out float py, out float e, out _, out float c);
+                if (w.y < py - 0.15f) continue; // buried under the walking surface
+                if (e < minEdge) minEdge = e;
+                if (c < minCentre) { minCentre = c; nearest = w; }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Moves a corridor-edge rock straight out (<paramref name="outward"/>, horizontal) and re-seats it on the ground
+    /// until its visible part stays at least <paramref name="clearance"/> outside the corridor edge.
+    /// Returns 0 if it already fitted, 1 if it was moved, -1 if it can't fit (another stretch of path, a channel).
+    /// </summary>
+    private static int PushOutOfCorridor(GameObject rock, Vector2 outward, float clearance, float sink)
+    {
+        outward.Normalize();
+        for (int k = 0; k < 5; k++)
+        {
+            Footprint(rock, out float minEdge, out _, out _);
+            if (minEdge >= clearance) return k == 0 ? 0 : 1;
+            Vector3 p = rock.transform.position + new Vector3(outward.x, 0f, outward.y) * (clearance - minEdge + 0.3f);
+            if (NearChannel(p.x, p.z, 1f) || !TryGround(p.x, p.z, out Vector3 g, out _)) return -1;
+            p.y = g.y - sink;
+            rock.transform.position = p;
+        }
+        Footprint(rock, out float last, out _, out _);
+        return last >= clearance ? 1 : -1;
+    }
+
+    /// <summary>Nearest point (x, z) on the path's centre line.</summary>
+    private static Vector2 NearestOnPath(float x, float z)
+    {
+        Vector2 best = new Vector2(x, z), q = best;
+        float bestD = float.MaxValue;
+        for (int i = 0; i < path.Length - 1; i++)
+        {
+            Vector2 a = new Vector2(path[i].x, path[i].z), ab = new Vector2(path[i + 1].x, path[i + 1].z) - a;
+            float t = Mathf.Clamp01(Vector2.Dot(q - a, ab) / Mathf.Max(1e-5f, ab.sqrMagnitude));
+            Vector2 c = a + ab * t;
+            float d = (q - c).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = c; }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Keeps a hand-placed rock (cover, dressing) out of the trail: it is moved sideways, away from the path's centre
+    /// line and re-seated on the ground, until no visible part is within <paramref name="lane"/> m of that line.
+    /// </summary>
+    private static void KeepTrailLane(GameObject rock, float lane)
+    {
+        if (rock == null) return;
+        Vector3 start = rock.transform.position;
+        float sink = TryGround(start.x, start.z, out Vector3 g0, out _) ? g0.y - start.y : 0f;
+        for (int k = 0; k < 6; k++)
+        {
+            Footprint(rock, out _, out float minCentre, out Vector3 nearest);
+            if (minCentre >= lane) break;
+            Vector2 c = NearestOnPath(nearest.x, nearest.z);
+            Vector2 away = new Vector2(rock.transform.position.x - c.x, rock.transform.position.z - c.y);
+            if (away.sqrMagnitude < 1e-4f) away = Vector2.right;
+            away.Normalize();
+            Vector3 p = rock.transform.position + new Vector3(away.x, 0f, away.y) * (lane - minCentre + 0.2f);
+            if (TryGround(p.x, p.z, out Vector3 g, out _)) p.y = g.y - sink;
+            rock.transform.position = p;
+        }
+        Footprint(rock, out _, out float final, out _);
+        Vector3 moved = rock.transform.position - start;
+        report.AppendLine($"    trail lane: {rock.name} {(moved.sqrMagnitude > 1e-4f ? $"moved {new Vector2(moved.x, moved.z).magnitude:F2} m to {rock.transform.position}" : "already clear")}, nearest visible part {final:F2} m from the centre line (lane {lane} m)");
     }
 
     // =================================================================================================

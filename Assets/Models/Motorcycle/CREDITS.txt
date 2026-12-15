@@ -1,0 +1,4 @@
+"Cartoony Purple Motorcycle" by AliceCassie - https://poly.pizza/m/j20srJUjpB
+Downloaded 2026-12-15 (GLB) from Poly Pizza. Licence: CC0 1.0 (public domain). No attribution required.
+Converted to Motorcycle.fbx with Blender 5.3 by Docs/tools/bike_split_blender.py: the front and rear wheels are split
+off into WheelFront / WheelRear (pivot on the axle) so they can spin; the rest is Body. Materials recoloured in Unity.

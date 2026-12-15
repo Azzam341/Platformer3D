@@ -151,8 +151,8 @@ public static partial class Chapter01IntroBuilder
     // ================================================================ SCENE 2: THE ESCAPE
 
     /// <summary>
-    /// Panels 5-6 and the end of part 1: warning, awakening, first movement; the personnel behind the glass and the
-    /// alarm. Then the awakening panel fills the screen, the robot's eyes flare, the white dissolves into the live lab
+    /// Panels 5-6 and the end of part 1: warning, awakening, first movement and the alarm (the personnel panel was
+    /// removed on 2026-12-14). Then the awakening panel fills the screen, the robot's eyes flare, the white dissolves into the live lab
     /// and the level starts: PROLOGUE, THE FACILITY, "Escape the facility."
     /// </summary>
     private static ComicPage Page03_Activation()
@@ -188,11 +188,10 @@ public static partial class Chapter01IntroBuilder
         Cue(p, new ComicWordCue { at = 2.6f, text = "WHIRRR", position = new Vector2(1185f, 380f), rotation = 10f, size = 104f, color = Servo, style = ComicWordStyle.Stretch, hold = 0.9f, sound = Sfx("story_servo_whirr"), volume = 0.8f });
         Cue(p, new ComicCameraCue { at = 3.7f, focus = new Vector2(960f, 540f), zoom = 1f, duration = 0.6f });
 
-        // Identification: the personnel behind the glass, the alert banner and the klaxon, together.
-        var guards = Panel(p, "guards", "ch01_06_guards", 60, 570, 1000, 470, 2f);
-        guards.tint = new Color(1f, 0.9f, 0.9f);
-        Cue(p, new ComicPanelInCue { at = 4.0f, panel = "guards", entrance = ComicEntrance.SlideFromLeft, duration = 0.55f });
-        Cue(p, new ComicLabelCue { at = 4.6f, text = "UNAUTHORIZED MOVEMENT DETECTED", style = ComicLabelStyle.Alert, position = new Vector2(560f, 610f), rotation = 2f, size = 42f, blinkPeriod = 0.4f });
+        // The alarm: the alert banner and the klaxon, together. (2026-12-14, owner: the panel of the personnel closing
+        // in, ch01_06_guards, is no longer shown; the alarm alone tells the player the robot has been noticed.)
+        Cue(p, new ComicLabelCue { at = 4.6f, text = "UNAUTHORIZED MOVEMENT DETECTED", style = ComicLabelStyle.Alert, position = new Vector2(490f, 790f), rotation = 2f, size = 46f, blinkPeriod = 0.4f });
+        Cue(p, new ComicShakeCue { at = 4.6f, amplitude = 8f, duration = 0.3f });
         Ambience(p, 4.6f, 1, "story_alarm_loop", 0.45f, 0.15f);
         Cue(p, new ComicEventCue { at = 4.6f, eventId = "PrepareWorld", fireOnSkip = true }); // the lab starts rendering, still hidden
 

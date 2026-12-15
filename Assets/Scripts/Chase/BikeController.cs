@@ -1,0 +1,205 @@
+using System;
+using UnityEngine;
+
+/// <summary>
+/// The motorcycle on the endless chase (root of the bike: kinematic Rigidbody + trigger capsule, <see cref="PlayerHealth"/>,
+/// tag Player). Free steering, not lanes: the stick / A-D / arrow keys set a sideways speed that builds up quickly and
+/// settles quickly when released (responsive, no floaty drift), the road's edges push back, and forward speed follows
+/// <see cref="TargetSpeed"/> (set by the <see cref="ChaseDirector"/> as the chase speeds up). Jump is <see cref="BikeJump"/>.
+///
+/// Running into a <see cref="ChaseHazard"/> costs health, knocks the speed down for a moment (the pursuer gains) and
+/// gives a short invulnerable blink. Missing a jump over a ravine costs more and drops the bike back on the far side.
+/// When health runs out, or the pursuer catches up, the bike crashes and the level's Game Over follows.
+/// Input comes from the shared <see cref="PlayerInputHandler"/> (the same Move and Jump actions as on foot).
+/// </summary>
+[RequireComponent(typeof(BikeJump))]
+public class BikeController : MonoBehaviour
+{
+    public enum Mode { Parked, Riding, Crashed }
+
+    [Header("References (found automatically if empty)")]
+    [SerializeField] private PlayerInputHandler input;
+    [SerializeField] private ChaseTrack track;
+    [SerializeField] private PlayerHealth health;
+
+    [Header("Speed")]
+    [Tooltip("Forward acceleration / braking towards the target speed (m/s²).")]
+    [SerializeField, Range(1f, 30f)] private float acceleration = 9f;
+    [Tooltip("Seconds for the speed loss of a hit to wear off.")]
+    [SerializeField, Range(0.2f, 5f)] private float hitRecovery = 1.6f;
+
+    [Header("Steering")]
+    [Tooltip("Sideways speed at full steer (m/s).")]
+    [SerializeField, Range(2f, 20f)] private float maxSteerSpeed = 11f;
+    [Tooltip("How fast the sideways speed builds up (m/s²).")]
+    [SerializeField, Range(5f, 120f)] private float steerAcceleration = 50f;
+    [Tooltip("How fast it settles when the stick is released or reversed (m/s²).")]
+    [SerializeField, Range(5f, 150f)] private float steerDeceleration = 66f;
+    [Tooltip("Steering authority in the air (0..1).")]
+    [SerializeField, Range(0f, 1f)] private float airSteer = 0.6f;
+    [Tooltip("Share of the sideways speed bounced back off the road edge.")]
+    [SerializeField, Range(0f, 1f)] private float edgeBounce = 0.3f;
+
+    [Header("Hits and falls")]
+    [SerializeField, Range(0f, 4f)] private float invulnerableTime = 1.4f;
+    [Tooltip("Damage for falling into a ravine (the bike is put back on the far side).")]
+    [SerializeField, Min(0f)] private float fallDamage = 30f;
+    [Tooltip("Height below the road at which a fall into a ravine is caught.")]
+    [SerializeField, Range(-20f, -0.5f)] private float fallLimit = -2.5f;
+
+    public Mode CurrentMode { get; private set; } = Mode.Parked;
+    /// <summary>Forward speed the bike settles at (set by the director).</summary>
+    public float TargetSpeed { get; set; } = 14f;
+    public float Speed { get; private set; }
+    public float SteerVelocity { get; private set; }
+    public float MaxSteerSpeed => maxSteerSpeed;
+    /// <summary>Steering input this frame (-1..1).</summary>
+    public float SteerInput { get; private set; }
+    public bool SteeringEnabled { get; set; } = true;
+    public bool JumpEnabled { get; set; } = true;
+    public bool Invulnerable => invulnerableLeft > 0f;
+    /// <summary>
+    /// The bike's jump. Found on first use, so other components can subscribe to its events in their own OnEnable even
+    /// when that runs before this component's Awake (2026-12-15: BikeAudio threw a NullReferenceException there).
+    /// </summary>
+    public BikeJump Jump => jump != null ? jump : (jump = GetComponent<BikeJump>());
+    private BikeJump jump;
+    public PlayerHealth Health => health;
+
+    /// <summary>Raised when a hazard hits the bike.</summary>
+    public event Action<ChaseHazard> HitHazard;
+    /// <summary>Raised when the bike fell into a ravine (and was put back on the far side).</summary>
+    public event Action FellIntoGap;
+    /// <summary>Raised when the bike scrapes a road edge.</summary>
+    public event Action EdgeScrape;
+    /// <summary>Raised when the bike crashes for good (health gone or caught).</summary>
+    public event Action Crashed;
+
+    private float slowFactor = 1f;
+    private float invulnerableLeft;
+    private float edgeCooldown;
+
+    private void Awake()
+    {
+        jump = GetComponent<BikeJump>();
+        if (input == null) input = FindAnyObjectByType<PlayerInputHandler>();
+        if (track == null) track = FindAnyObjectByType<ChaseTrack>();
+        if (health == null) health = GetComponent<PlayerHealth>();
+    }
+
+    private void OnEnable() { if (health != null) health.Died += OnDied; }
+    private void OnDisable() { if (health != null) health.Died -= OnDied; }
+
+    /// <summary>Starts riding at <paramref name="speed"/> (the story has handed over).</summary>
+    public void StartRiding(float speed)
+    {
+        CurrentMode = Mode.Riding;
+        Speed = speed;
+        TargetSpeed = speed;
+    }
+
+    private void Update()
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0f || CurrentMode == Mode.Parked) return;
+
+        bool control = CurrentMode == Mode.Riding && input != null && input.InputEnabled && !input.IsPaused;
+        SteerInput = control && SteeringEnabled ? Mathf.Clamp(input.MoveInput.x, -1f, 1f) : 0f;
+        bool jumpPressed = control && JumpEnabled && input.JumpPressed;
+
+        // ---- Forward speed
+        slowFactor = Mathf.MoveTowards(slowFactor, 1f, dt / Mathf.Max(0.05f, hitRecovery));
+        float target = CurrentMode == Mode.Crashed ? 0f : TargetSpeed * slowFactor;
+        Speed = Mathf.MoveTowards(Speed, target, (CurrentMode == Mode.Crashed ? 14f : acceleration) * dt);
+
+        // ---- Steering: quick build-up, quicker settle, so evasive moves are crisp
+        float authority = Jump.Airborne ? airSteer : 1f;
+        float want = SteerInput * maxSteerSpeed;
+        bool building = Mathf.Abs(want) > Mathf.Abs(SteerVelocity) && Mathf.Sign(want) == Mathf.Sign(SteerVelocity) || Mathf.Approximately(SteerVelocity, 0f);
+        float rate = (building ? steerAcceleration : steerDeceleration) * authority;
+        SteerVelocity = Mathf.MoveTowards(SteerVelocity, want, rate * dt);
+
+        Vector3 p = transform.position;
+        p.x += SteerVelocity * dt;
+        p.z += Speed * dt;
+        float limit = track != null ? track.RideHalfWidth : 5f;
+        if (Mathf.Abs(p.x) > limit)
+        {
+            p.x = Mathf.Sign(p.x) * limit;
+            SteerVelocity = -SteerVelocity * edgeBounce;
+            if (edgeCooldown <= 0f) { EdgeScrape?.Invoke(); edgeCooldown = 0.4f; }
+        }
+        edgeCooldown -= dt;
+
+        // ---- Vertical
+        float groundY = 0f;
+        bool hasGround = track == null || track.GroundAt(p.x, p.z, out groundY);
+        p.y = Jump.Tick(jumpPressed, hasGround, groundY, dt);
+        if (p.y < fallLimit && CurrentMode == Mode.Riding) p = RecoverFromFall(p);
+        transform.position = p;
+
+        invulnerableLeft = Mathf.Max(0f, invulnerableLeft - dt);
+    }
+
+    private Vector3 RecoverFromFall(Vector3 p)
+    {
+        // Put the bike back on the road just past the ravine, hurt, slowed, briefly untouchable.
+        var seg = track != null ? track.SegmentAt(ChaseWorld.Absolute(p.z)) : null;
+        float resume = seg != null && seg.HasGap ? ChaseWorld.Local(seg.GapEnd) + 2.5f : p.z + 8f;
+        p = new Vector3(Mathf.Clamp(p.x, -2f, 2f), 0f, resume);
+        Jump.ResetToGround(0f);
+        SteerVelocity = 0f;
+        slowFactor = 0.45f;
+        invulnerableLeft = invulnerableTime;
+        if (health != null) health.TakeDamage(new DamageInfo(fallDamage, gameObject, p));
+        FellIntoGap?.Invoke();
+        return p;
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        var hazard = other.GetComponentInParent<ChaseHazard>();
+        if (hazard != null) TryHit(hazard);
+    }
+
+    private void OnTriggerStay(Collider other)
+    {
+        // A hazard still overlapping when the blink ends counts too.
+        if (invulnerableLeft > 0f) return;
+        var hazard = other.GetComponentInParent<ChaseHazard>();
+        if (hazard != null) TryHit(hazard);
+    }
+
+    private void TryHit(ChaseHazard hazard)
+    {
+        if (CurrentMode != Mode.Riding || invulnerableLeft > 0f || !hazard.Active) return;
+        hazard.OnBikeHit(this);
+        slowFactor = Mathf.Min(slowFactor, hazard.Slowdown);
+        invulnerableLeft = invulnerableTime;
+        if (health != null) health.TakeDamage(new DamageInfo(hazard.Damage, hazard.gameObject, transform.position));
+        HitHazard?.Invoke(hazard);
+    }
+
+    /// <summary>The pursuer has caught the bike: game over.</summary>
+    public void Caught(GameObject by)
+    {
+        if (CurrentMode != Mode.Riding) return;
+        if (health != null && !health.IsDead) health.Kill(by);
+        else Crash();
+    }
+
+    private void OnDied() => Crash();
+
+    private void Crash()
+    {
+        if (CurrentMode == Mode.Crashed) return;
+        CurrentMode = Mode.Crashed;
+        SteerVelocity = 0f;
+        Crashed?.Invoke();
+    }
+
+    private void OnValidate()
+    {
+        if (steerDeceleration < steerAcceleration) steerDeceleration = steerAcceleration;
+    }
+}

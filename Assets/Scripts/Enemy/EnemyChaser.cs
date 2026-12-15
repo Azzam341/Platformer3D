@@ -8,6 +8,10 @@ using UnityEngine;
 ///
 /// Reacts to its own <see cref="EnemyHealth"/>: knockback + stun on hits, and a short shrink-out on death.
 /// Uses a CharacterController so it follows terrain and slopes without a baked NavMesh.
+///
+/// Crowd (2026-12-14): chasing robots keep <see cref="separationDistance"/> apart and go round a robot ahead of them,
+/// stop <see cref="stopDistance"/> short of the target, and slide off if they end up standing on another robot or
+/// the player, so a group never stacks up or climbs onto itself.
 /// </summary>
 [RequireComponent(typeof(CharacterController))]
 [RequireComponent(typeof(EnemyHealth))]
@@ -22,8 +26,18 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
     [SerializeField, Min(0f)] private float detectionRange = 15f;
     [Tooltip("Stop chasing when the target is farther than this (m). Keep ≥ detection range.")]
     [SerializeField, Min(0f)] private float loseRange = 22f;
-    [Tooltip("Stop advancing when this close (m, horizontal centre-to-centre).")]
-    [SerializeField, Min(0f)] private float stopDistance = 0.9f;
+    [Tooltip("Stop advancing when this close (m, horizontal centre-to-centre). Keeps a small gap between the robot and " +
+             "the target; its contact hitbox reaches a little further forward, so it still hurts at this distance.")]
+    [SerializeField, Min(0f)] private float stopDistance = 1.2f;
+
+    [Header("Crowd")]
+    [Tooltip("Chasing robots keep at least this far apart (m, centre to centre): they spread out around the target " +
+             "instead of queuing into each other's backs or climbing on top of each other.")]
+    [SerializeField, Range(0f, 5f)] private float separationDistance = 2.0f;
+    [Tooltip("Sideways speed (m/s) at which two robots that are too close move apart.")]
+    [SerializeField, Range(0f, 8f)] private float separationSpeed = 2.5f;
+    [Tooltip("A robot that ends up on top of another robot (or the player) is pushed off at this speed (m/s).")]
+    [SerializeField, Range(0f, 10f)] private float slideOffSpeed = 4.5f;
 
     [Header("Movement")]
     [SerializeField, Range(0.5f, 10f)] private float moveSpeed = 2.8f;
@@ -99,6 +113,14 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
     private Vector3 spawnPosition;
     private Quaternion spawnRotation;
 
+    /// <summary>Every enabled chaser, for crowd spacing (no allocation per frame).</summary>
+    private static readonly System.Collections.Generic.List<EnemyChaser> Active = new System.Collections.Generic.List<EnemyChaser>();
+    // Set by OnControllerColliderHit during Move: standing on another character (robot or player).
+    private bool onCharacter;
+    private Vector3 offCharacterDirection;
+    /// <summary>+1 or -1: which way this robot steps when it has to choose a side (stops pairs mirroring each other).</summary>
+    private float sideBias = 1f;
+
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
@@ -122,6 +144,7 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
 
         dormant = startDormant;
         if (dormant) SetDamageSourcesEnabled(false); // a powered-down robot doesn't hurt on contact
+        sideBias = Random.value < 0.5f ? -1f : 1f;
     }
 
     /// <summary>
@@ -141,12 +164,14 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
     {
         health.Damaged += OnDamaged;
         health.Died += OnDied;
+        if (!Active.Contains(this)) Active.Add(this);
     }
 
     private void OnDisable()
     {
         health.Damaged -= OnDamaged;
         health.Died -= OnDied;
+        Active.Remove(this);
     }
 
     private void OnDamaged(DamageInfo info, float healthAfter)
@@ -200,7 +225,11 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
                 // Walk forward (not straight at the target) so it arcs naturally while turning,
                 // and slow down while facing away.
                 float facing = Mathf.Clamp01(Vector3.Dot(transform.forward, dir));
-                if (distance > stopDistance) desired = transform.forward * (moveSpeed * facing);
+                // Crowd: wait behind a robot that is already ahead on the same line, and step apart sideways, so a
+                // group spreads around the target instead of pushing into (and riding up onto) each other.
+                Vector3 separation = Separation(dir, out float blocked);
+                if (distance > stopDistance * transform.lossyScale.x) desired = transform.forward * (moveSpeed * facing * (1f - blocked));
+                desired += separation * separationSpeed;
             }
         }
 
@@ -218,8 +247,61 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
             : Vector3.SmoothDamp(planarVelocity, desired, ref planarVelocityRef, accelerationTime, Mathf.Infinity, dt);
 
         Vector3 push = knockback.Tick(dt);
-        Move(planarVelocity + push, dt);
+        // Never ride on another robot or the player: slide straight off (set by last frame's contacts).
+        Vector3 slide = onCharacter ? offCharacterDirection * slideOffSpeed : Vector3.zero;
+        onCharacter = false; // Move() reports this frame's contacts again
+        Move(planarVelocity + push + slide, dt);
         UpdateAnimation();
+    }
+
+    /// <summary>
+    /// Spacing from the other chasing robots: a push away from every robot closer than <see cref="separationDistance"/>
+    /// (stronger the closer it is, at most 1), turned sideways when the other robot is ahead on the way to the target
+    /// so the group fans out. <paramref name="blocked"/> (0..1) is how much a robot ahead blocks the way forward.
+    /// </summary>
+    private Vector3 Separation(Vector3 toTargetDir, out float blocked)
+    {
+        blocked = 0f;
+        float scale = transform.lossyScale.x;
+        float range = separationDistance * scale;
+        if (range <= 0f) return Vector3.zero;
+        Vector3 me = transform.position;
+        Vector3 side = new Vector3(toTargetDir.z, 0f, -toTargetDir.x); // right of the chase line
+        Vector3 push = Vector3.zero;
+        for (int i = 0; i < Active.Count; i++)
+        {
+            var other = Active[i];
+            if (other == this || other == null || other.state == State.Dead) continue;
+            Vector3 offset = me - other.transform.position;
+            if (Mathf.Abs(offset.y) > 1.5f * scale) continue; // on another level (a ledge, a raft below)
+            offset.y = 0f;
+            float d = offset.magnitude;
+            if (d >= range) continue;
+            Vector3 away = d > 1e-3f ? offset / d : side * sideBias;
+            float weight = 1f - d / range;
+            float ahead = Vector3.Dot(-away, toTargetDir); // 1 = the other robot is straight ahead
+            if (ahead > 0.3f)
+            {
+                blocked = Mathf.Max(blocked, Mathf.Clamp01(weight * 1.6f) * ahead);
+                // Go round it on the side we are already on.
+                float which = Vector3.Dot(offset, side);
+                away = (away * 0.4f + side * (Mathf.Abs(which) > 0.05f ? Mathf.Sign(which) : sideBias)).normalized;
+            }
+            push += away * weight;
+        }
+        return push.sqrMagnitude > 1f ? push.normalized : push;
+    }
+
+    private void OnControllerColliderHit(ControllerColliderHit hit)
+    {
+        // Standing on another character (a robot or the player): only contacts under this robot, not side bumps.
+        if (!(hit.collider is CharacterController) || hit.collider.transform.IsChildOf(transform)) return;
+        if (hit.normal.y < 0.35f) return;
+        Vector3 away = transform.position - hit.collider.transform.position;
+        away.y = 0f;
+        if (away.sqrMagnitude < 1e-4f) away = transform.right * sideBias;
+        onCharacter = true;
+        offCharacterDirection = away.normalized;
     }
 
     private void UpdateState()
@@ -310,6 +392,7 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
         knockback.Clear();
         planarVelocity = planarVelocityRef = Vector3.zero;
         verticalVelocity = 0f;
+        onCharacter = false;
         transform.localScale = baseScale;
         SetFlip(0f);
         state = State.Idle;
@@ -328,8 +411,19 @@ public class EnemyChaser : MonoBehaviour, IEncounterEnemy
         bool ccWasEnabled = controller.enabled;
         controller.enabled = false; // a CharacterController overrides transform writes while enabled
         transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+        // Full size again before the controller comes back: a robot reused after its death shrink would otherwise
+        // re-enable it at almost zero scale ("Step Offset must be less or equal to...") and stay inactive.
+        transform.localScale = baseScale;
         controller.enabled = ccWasEnabled;
         ResetEnemy();
+    }
+
+    /// <summary>Moves the robot to a new spawn point and resets it there (pooled reuse, e.g. on the motorcycle chase).</summary>
+    public void Respawn(Vector3 position, Quaternion rotation)
+    {
+        spawnPosition = position;
+        spawnRotation = rotation;
+        ResetToSpawn();
     }
 
     private void OnValidate()

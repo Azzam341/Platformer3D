@@ -67,11 +67,11 @@ MonoBehaviour:
         spin: 0
         flicker: 0
     cues:
-    - rid: 499528153874301230
-    - rid: 499528153874301231
-    - rid: 499528153874301232
-    - rid: 499528153874301233
-    - rid: 499528153874301234
+    - rid: 499528257619886318
+    - rid: 499528257619886319
+    - rid: 499528257619886320
+    - rid: 499528257619886321
+    - rid: 499528257619886322
   - name: 07 Into the unknown
     background: {r: 0.018, g: 0.04, b: 0.028, a: 1}
     halftone: 0.12
@@ -121,9 +121,9 @@ MonoBehaviour:
         spin: 0
         flicker: 0
     cues:
-    - rid: 499528153874301235
-    - rid: 499528153874301236
-    - rid: 499528153874301237
+    - rid: 499528257619886323
+    - rid: 499528257619886324
+    - rid: 499528257619886325
   - name: 08 Something is following
     background: {r: 0.018, g: 0.04, b: 0.028, a: 1}
     halftone: 0.08
@@ -195,13 +195,13 @@ MonoBehaviour:
         spin: 0
         flicker: 0
     cues:
-    - rid: 499528153874301238
-    - rid: 499528153874301239
-    - rid: 499528153874301240
-    - rid: 499528153874301241
-    - rid: 499528153874301242
-    - rid: 499528153874301243
-    - rid: 499528153874301244
+    - rid: 499528257619886326
+    - rid: 499528257619886327
+    - rid: 499528257619886328
+    - rid: 499528257619886329
+    - rid: 499528257619886330
+    - rid: 499528257619886331
+    - rid: 499528257619886332
   - name: 09 The remains
     background: {r: 0.018, g: 0.04, b: 0.028, a: 1}
     halftone: 0.08
@@ -380,20 +380,20 @@ MonoBehaviour:
         spin: 30
         flicker: 0
     cues:
-    - rid: 499528153874301245
-    - rid: 499528153874301246
-    - rid: 499528153874301247
-    - rid: 499528153874301248
-    - rid: 499528153874301249
-    - rid: 499528153874301250
-    - rid: 499528153874301251
-    - rid: 499528153874301252
-    - rid: 499528153874301253
-    - rid: 499528153874301254
-    - rid: 499528153874301255
-    - rid: 499528153874301256
-    - rid: 499528153874301257
-    - rid: 499528153874301258
+    - rid: 499528257619886333
+    - rid: 499528257619886334
+    - rid: 499528257619886335
+    - rid: 499528257619886336
+    - rid: 499528257619886337
+    - rid: 499528257619886338
+    - rid: 499528257619886339
+    - rid: 499528257619886340
+    - rid: 499528257619886341
+    - rid: 499528257619886342
+    - rid: 499528257619886343
+    - rid: 499528257619886344
+    - rid: 499528257619886345
+    - rid: 499528257619886346
   - name: 10 The weapon
     background: {r: 0.018, g: 0.04, b: 0.028, a: 1}
     halftone: 0.08
@@ -484,18 +484,18 @@ MonoBehaviour:
         spin: 0
         flicker: 0
     cues:
-    - rid: 499528153874301259
-    - rid: 499528153874301260
-    - rid: 499528153874301261
-    - rid: 499528153874301262
-    - rid: 499528153874301263
-    - rid: 499528153874301264
-    - rid: 499528153874301265
-    - rid: 499528153874301266
-    - rid: 499528153874301267
-    - rid: 499528153874301268
-    - rid: 499528153874301269
-    - rid: 499528153874301270
+    - rid: 499528257619886347
+    - rid: 499528257619886348
+    - rid: 499528257619886349
+    - rid: 499528257619886350
+    - rid: 499528257619886351
+    - rid: 499528257619886352
+    - rid: 499528257619886353
+    - rid: 499528257619886354
+    - rid: 499528257619886355
+    - rid: 499528257619886356
+    - rid: 499528257619886357
+    - rid: 499528257619886358
   - name: 11 The first shot
     background: {r: 0.018, g: 0.04, b: 0.028, a: 1}
     halftone: 0.08
@@ -608,32 +608,32 @@ MonoBehaviour:
         spin: 0
         flicker: 0
     cues:
-    - rid: 499528153874301271
-    - rid: 499528153874301272
-    - rid: 499528153874301273
-    - rid: 499528153874301274
-    - rid: 499528153874301275
-    - rid: 499528153874301276
-    - rid: 499528153874301277
-    - rid: 499528153874301278
-    - rid: 499528153874301279
-    - rid: 499528153874301280
-    - rid: 499528153874301281
-    - rid: 499528153874301282
-    - rid: 499528153874301283
-    - rid: 499528153874301284
-    - rid: 499528153874301285
-    - rid: 499528153874301286
-    - rid: 499528153874301287
-    - rid: 499528153874301288
-    - rid: 499528153874301289
-    - rid: 499528153874301290
-    - rid: 499528153874301291
-    - rid: 499528153874301292
+    - rid: 499528257619886359
+    - rid: 499528257619886360
+    - rid: 499528257619886361
+    - rid: 499528257619886362
+    - rid: 499528257619886363
+    - rid: 499528257619886364
+    - rid: 499528257619886365
+    - rid: 499528257619886366
+    - rid: 499528257619886367
+    - rid: 499528257619886368
+    - rid: 499528257619886369
+    - rid: 499528257619886370
+    - rid: 499528257619886371
+    - rid: 499528257619886372
+    - rid: 499528257619886373
+    - rid: 499528257619886374
+    - rid: 499528257619886375
+    - rid: 499528257619886376
+    - rid: 499528257619886377
+    - rid: 499528257619886378
+    - rid: 499528257619886379
+    - rid: 499528257619886380
   references:
     version: 2
     RefIds:
-    - rid: 499528153874301230
+    - rid: 499528257619886318
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0
@@ -641,7 +641,7 @@ MonoBehaviour:
         clip: {fileID: 8300000, guid: 8e7f940af1b58e949ada9cd083f3f1fe, type: 3}
         volume: 0.12
         fade: 2
-    - rid: 499528153874301231
+    - rid: 499528257619886319
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0.3
@@ -649,14 +649,14 @@ MonoBehaviour:
         clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
         volume: 0.45
         fade: 2.5
-    - rid: 499528153874301232
+    - rid: 499528257619886320
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0.2
         panel: escape
         entrance: 16
         duration: 0.5
-    - rid: 499528153874301233
+    - rid: 499528257619886321
       type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0.4
@@ -666,7 +666,7 @@ MonoBehaviour:
         duration: 0.5
         mode: 2
         period: 0.75
-    - rid: 499528153874301234
+    - rid: 499528257619886322
       type: {class: ComicCaptionCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2
@@ -677,21 +677,21 @@ MonoBehaviour:
         hold: 0
         size: 0
         space: 1
-    - rid: 499528153874301235
+    - rid: 499528257619886323
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0.2
         panel: forest
         entrance: 17
         duration: 1.1
-    - rid: 499528153874301236
+    - rid: 499528257619886324
       type: {class: ComicSoundCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0.6
         clip: {fileID: 8300000, guid: 32729c3cc86aad04da6e934bb87965d9, type: 3}
         volume: 0.8
         pitch: 1
-    - rid: 499528153874301237
+    - rid: 499528257619886325
       type: {class: ComicCaptionCue, ns: , asm: Assembly-CSharp}
       data:
         at: 1.8
@@ -702,7 +702,7 @@ MonoBehaviour:
         hold: 0
         size: 0
         space: 1
-    - rid: 499528153874301238
+    - rid: 499528257619886326
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0
@@ -710,7 +710,7 @@ MonoBehaviour:
         clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
         volume: 0.2
         fade: 1.5
-    - rid: 499528153874301239
+    - rid: 499528257619886327
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0
@@ -718,28 +718,28 @@ MonoBehaviour:
         clip: {fileID: 0}
         volume: 0
         fade: 1
-    - rid: 499528153874301240
+    - rid: 499528257619886328
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0.1
         panel: lookback
         entrance: 8
         duration: 0.4
-    - rid: 499528153874301241
+    - rid: 499528257619886329
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 1.3
         panel: pursuer
         entrance: 18
         duration: 1.6
-    - rid: 499528153874301242
+    - rid: 499528257619886330
       type: {class: ComicSoundCue, ns: , asm: Assembly-CSharp}
       data:
         at: 1.6
         clip: {fileID: 8300000, guid: bb422570984ed9241ac41d21f7522c2b, type: 3}
         volume: 0.85
         pitch: 1
-    - rid: 499528153874301243
+    - rid: 499528257619886331
       type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.4
@@ -749,7 +749,7 @@ MonoBehaviour:
         duration: 0.8
         mode: 2
         period: 1.2
-    - rid: 499528153874301244
+    - rid: 499528257619886332
       type: {class: ComicCameraCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.6
@@ -758,7 +758,7 @@ MonoBehaviour:
         rotation: 0
         duration: 3
         ease: 3
-    - rid: 499528153874301245
+    - rid: 499528257619886333
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0
@@ -766,7 +766,7 @@ MonoBehaviour:
         clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
         volume: 0
         fade: 0.05
-    - rid: 499528153874301246
+    - rid: 499528257619886334
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0.7
@@ -774,14 +774,14 @@ MonoBehaviour:
         clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
         volume: 0.25
         fade: 2.5
-    - rid: 499528153874301247
+    - rid: 499528257619886335
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0.3
         panel: clearing
         entrance: 2
         duration: 1.4
-    - rid: 499528153874301248
+    - rid: 499528257619886336
       type: {class: ComicWordCue, ns: , asm: Assembly-CSharp}
       data:
         at: 1.9
@@ -798,28 +798,28 @@ MonoBehaviour:
         volume: 0.8
         pitch: 1
         space: 0
-    - rid: 499528153874301249
+    - rid: 499528257619886337
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2
         panel: glint
         entrance: 14
         duration: 0.25
-    - rid: 499528153874301250
+    - rid: 499528257619886338
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 3.4
         panel: hand
         entrance: 4
         duration: 0.9
-    - rid: 499528153874301251
+    - rid: 499528257619886339
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 4.8
         panel: torso
         entrance: 6
         duration: 0.8
-    - rid: 499528153874301252
+    - rid: 499528257619886340
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 6.2
@@ -827,14 +827,14 @@ MonoBehaviour:
         clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
         volume: 0.1
         fade: 1
-    - rid: 499528153874301253
+    - rid: 499528257619886341
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 6.3
         panel: face
         entrance: 19
         duration: 1.6
-    - rid: 499528153874301254
+    - rid: 499528257619886342
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 9
@@ -842,14 +842,14 @@ MonoBehaviour:
         clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
         volume: 0.25
         fade: 1.5
-    - rid: 499528153874301255
+    - rid: 499528257619886343
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 9
         panel: weapon
         entrance: 17
         duration: 0.8
-    - rid: 499528153874301256
+    - rid: 499528257619886344
       type: {class: ComicCameraCue, ns: , asm: Assembly-CSharp}
       data:
         at: 9.6
@@ -858,7 +858,7 @@ MonoBehaviour:
         rotation: 0
         duration: 1.6
         ease: 6
-    - rid: 499528153874301257
+    - rid: 499528257619886345
       type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
       data:
         at: 9.9
@@ -868,7 +868,7 @@ MonoBehaviour:
         duration: 0.3
         mode: 0
         period: 0.8
-    - rid: 499528153874301258
+    - rid: 499528257619886346
       type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
       data:
         at: 10.6
@@ -878,28 +878,28 @@ MonoBehaviour:
         duration: 0.6
         mode: 0
         period: 0.8
-    - rid: 499528153874301259
+    - rid: 499528257619886347
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0
         panel: reach
         entrance: 3
         duration: 0.5
-    - rid: 499528153874301260
+    - rid: 499528257619886348
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 1.3
         panel: powered
         entrance: 11
         duration: 0.18
-    - rid: 499528153874301261
+    - rid: 499528257619886349
       type: {class: ComicSoundCue, ns: , asm: Assembly-CSharp}
       data:
         at: 1.3
         clip: {fileID: 8300000, guid: 200211a175d2ad747816fed8cc7899b1, type: 3}
         volume: 0.9
         pitch: 1
-    - rid: 499528153874301262
+    - rid: 499528257619886350
       type: {class: ComicCameraCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.5
@@ -908,7 +908,7 @@ MonoBehaviour:
         rotation: 0
         duration: 1.2
         ease: 6
-    - rid: 499528153874301263
+    - rid: 499528257619886351
       type: {class: ComicWordCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.4
@@ -925,13 +925,13 @@ MonoBehaviour:
         volume: 1
         pitch: 1
         space: 0
-    - rid: 499528153874301264
+    - rid: 499528257619886352
       type: {class: ComicEventCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.4
         eventId: WeaponActivated
         fireOnSkip: 1
-    - rid: 499528153874301265
+    - rid: 499528257619886353
       type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.65
@@ -941,7 +941,7 @@ MonoBehaviour:
         duration: 0.5
         mode: 1
         period: 0.8
-    - rid: 499528153874301266
+    - rid: 499528257619886354
       type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.65
@@ -951,7 +951,7 @@ MonoBehaviour:
         duration: 0.8
         mode: 2
         period: 1.1
-    - rid: 499528153874301267
+    - rid: 499528257619886355
       type: {class: ComicPanelTintCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.65
@@ -959,7 +959,7 @@ MonoBehaviour:
         tint: {r: 1, g: 1, b: 1, a: 1}
         duration: 0.6
         flicker: 0
-    - rid: 499528153874301268
+    - rid: 499528257619886356
       type: {class: ComicFlashCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.65
@@ -969,7 +969,7 @@ MonoBehaviour:
         release: 0.5
         repeat: 1
         period: 0.8
-    - rid: 499528153874301269
+    - rid: 499528257619886357
       type: {class: ComicWordCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.65
@@ -986,7 +986,7 @@ MonoBehaviour:
         volume: 0.85
         pitch: 1
         space: 0
-    - rid: 499528153874301270
+    - rid: 499528257619886358
       type: {class: ComicCaptionCue, ns: , asm: Assembly-CSharp}
       data:
         at: 4.2
@@ -997,13 +997,13 @@ MonoBehaviour:
         hold: 0
         size: 0
         space: 1
-    - rid: 499528153874301271
+    - rid: 499528257619886359
       type: {class: ComicEventCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0
         eventId: PrepareWorld
         fireOnSkip: 1
-    - rid: 499528153874301272
+    - rid: 499528257619886360
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0
@@ -1011,21 +1011,21 @@ MonoBehaviour:
         clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
         volume: 0.15
         fade: 1
-    - rid: 499528153874301273
+    - rid: 499528257619886361
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 0.1
         panel: turn
         entrance: 7
         duration: 0.35
-    - rid: 499528153874301274
+    - rid: 499528257619886362
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 1.1
         panel: aim
         entrance: 14
         duration: 0.25
-    - rid: 499528153874301275
+    - rid: 499528257619886363
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 1.5
@@ -1033,14 +1033,14 @@ MonoBehaviour:
         clip: {fileID: 8300000, guid: da903c8cd1d400e4e95517446735a5e1, type: 3}
         volume: 0
         fade: 0.5
-    - rid: 499528153874301276
+    - rid: 499528257619886364
       type: {class: ComicPanelInCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.3
         panel: shot
         entrance: 11
         duration: 0.1
-    - rid: 499528153874301277
+    - rid: 499528257619886365
       type: {class: ComicWordCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.3
@@ -1057,7 +1057,7 @@ MonoBehaviour:
         volume: 1
         pitch: 1
         space: 0
-    - rid: 499528153874301278
+    - rid: 499528257619886366
       type: {class: ComicFlashCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.3
@@ -1067,20 +1067,20 @@ MonoBehaviour:
         release: 0.4
         repeat: 1
         period: 0.8
-    - rid: 499528153874301279
+    - rid: 499528257619886367
       type: {class: ComicShakeCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.3
         amplitude: 38
         duration: 0.7
         frequency: 26
-    - rid: 499528153874301280
+    - rid: 499528257619886368
       type: {class: ComicJoltCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.3
         strength: 0.1
         duration: 0.4
-    - rid: 499528153874301281
+    - rid: 499528257619886369
       type: {class: ComicLayerCue, ns: , asm: Assembly-CSharp}
       data:
         at: 2.5
@@ -1090,7 +1090,7 @@ MonoBehaviour:
         duration: 0.8
         mode: 0
         period: 0.8
-    - rid: 499528153874301282
+    - rid: 499528257619886370
       type: {class: ComicClearPageCue, ns: , asm: Assembly-CSharp}
       data:
         at: 3.7
@@ -1098,7 +1098,7 @@ MonoBehaviour:
         duration: 0.6
         keep:
         - shot
-    - rid: 499528153874301283
+    - rid: 499528257619886371
       type: {class: ComicPanelMoveCue, ns: , asm: Assembly-CSharp}
       data:
         at: 3.7
@@ -1112,7 +1112,7 @@ MonoBehaviour:
         rotation: 0
         duration: 0.9
         ease: 6
-    - rid: 499528153874301284
+    - rid: 499528257619886372
       type: {class: ComicFlashCue, ns: , asm: Assembly-CSharp}
       data:
         at: 4.9
@@ -1122,7 +1122,7 @@ MonoBehaviour:
         release: 1.1
         repeat: 1
         period: 0.8
-    - rid: 499528153874301285
+    - rid: 499528257619886373
       type: {class: ComicAmbienceCue, ns: , asm: Assembly-CSharp}
       data:
         at: 5
@@ -1130,23 +1130,23 @@ MonoBehaviour:
         clip: {fileID: 0}
         volume: 0
         fade: 0.5
-    - rid: 499528153874301286
+    - rid: 499528257619886374
       type: {class: ComicEventCue, ns: , asm: Assembly-CSharp}
       data:
         at: 5.15
         eventId: RevealWorld
         fireOnSkip: 1
-    - rid: 499528153874301287
+    - rid: 499528257619886375
       type: {class: ComicRevealWorldCue, ns: , asm: Assembly-CSharp}
       data:
         at: 5.15
         duration: 0.15
-    - rid: 499528153874301288
+    - rid: 499528257619886376
       type: {class: ComicMarkerCue, ns: , asm: Assembly-CSharp}
       data:
         at: 6.2
         markerName: skip
-    - rid: 499528153874301289
+    - rid: 499528257619886377
       type: {class: ComicLabelCue, ns: , asm: Assembly-CSharp}
       data:
         at: 6.3
@@ -1159,7 +1159,7 @@ MonoBehaviour:
         hold: 4
         blinkPeriod: 0
         space: 1
-    - rid: 499528153874301290
+    - rid: 499528257619886378
       type: {class: ComicLabelCue, ns: , asm: Assembly-CSharp}
       data:
         at: 6.55
@@ -1172,13 +1172,13 @@ MonoBehaviour:
         hold: 3.8
         blinkPeriod: 0
         space: 1
-    - rid: 499528153874301291
+    - rid: 499528257619886379
       type: {class: ComicEventCue, ns: , asm: Assembly-CSharp}
       data:
         at: 7
         eventId: GameplayStart
         fireOnSkip: 1
-    - rid: 499528153874301292
+    - rid: 499528257619886380
       type: {class: ComicLabelCue, ns: , asm: Assembly-CSharp}
       data:
         at: 7.4

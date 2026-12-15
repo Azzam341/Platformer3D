@@ -223,7 +223,9 @@ public static partial class ForestEscapeBuilder
 
         if (EditorSceneManager.GetActiveScene().isDirty)
             return report.Append("  STOP: the open scene has unsaved changes.").ToString();
-        foreach (var required in new[] { WalkerPath, BatPath, TurretPath, WaterMaterialPath, MT + "tree_01.prefab", $"{TexRoot}Sky/{SkyHdri}_4k.hdr" })
+        if (Shader.Find(WaterShader) == null) return report.Append($"  STOP: shader {WaterShader} not found (import Assets/Shaders/FlowingWater.shader first)").ToString();
+        vertexCache.Clear();
+        foreach (var required in new[] { WalkerPath, BatPath, TurretPath, PickupPrefabBuilder.HealthPath, PickupPrefabBuilder.AmmoPath, MT + "tree_01.prefab", $"{TexRoot}Sky/{SkyHdri}_4k.hdr" })
             if (AssetDatabase.LoadMainAssetAtPath(required) == null) return report.Append($"  STOP: missing {required}").ToString();
 
         EnsureFolder("Assets/Level", "Forest");
@@ -325,7 +327,8 @@ public static partial class ForestEscapeBuilder
         // ---- New sections ----
         BuildWaterfallPool(environment, platforms, enemies, systems, audio, e);
         BuildCanyon(environment, enemies, systems, e);
-        e.All = new[] { e.E1, e.E2, e.E3, e.E4, e.E5, e.E6, e.E7, e.E10, e.E8, e.E11, e.Final };
+        BuildHollow(environment, enemies, systems, audio, e);
+        e.All = new[] { e.E1, e.E2, e.E3, e.E4, e.E5, e.E6, e.E7, e.E10, e.E8, e.E11, e.E12, e.Final };
         Physics.SyncTransforms();
 
         // ---- Cliffs from rocks, vegetation ----
@@ -333,6 +336,10 @@ public static partial class ForestEscapeBuilder
         Physics.SyncTransforms();
         Scatter(vegetation, backdrop);
         Physics.SyncTransforms();
+
+        // ---- Pickups and enemy drops (2026-12-14) ----
+        PlacePickups();
+        AddLootDrops(e);
 
         // ---- Player: starts outside the lab door with the blaster drawn ----
         var player = Object.FindAnyObjectByType<PlayerController>();
@@ -345,7 +352,23 @@ public static partial class ForestEscapeBuilder
         var gun = player.GetComponent<PlayerGun>();
         var gso2 = new SerializedObject(gun);
         gso2.FindProperty("hitMask").intValue = ignoreBoundary;
+        // Heat and energy cells (2026-12-14): sounds for overheat / cooled / empty; values are the script defaults.
+        SetCue(gso2, "overheatSound", "gun_overheat", 0.85f);
+        SetCue(gso2, "cooledSound", "gun_cooled", 0.6f);
+        SetCue(gso2, "drySound", "gun_dry", 0.7f);
+        gso2.FindProperty("useAmmo").boolValue = true;
+        gso2.FindProperty("maxAmmo").intValue = 60;
+        gso2.FindProperty("startAmmo").intValue = 40;
+        gso2.FindProperty("respawnAmmo").intValue = 30;
         gso2.ApplyModifiedPropertiesWithoutUndo();
+        var hudRoot = GameObject.Find("HUD");
+        var gunStatus = hudRoot.AddComponent<GunStatusDisplay>();
+        var gsd = new SerializedObject(gunStatus);
+        gsd.FindProperty("font").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(AssetDatabase.GUIDToAssetPath(FontGuid));
+        gsd.ApplyModifiedPropertiesWithoutUndo();
+        report.AppendLine("  Player/PlayerGun heat + cells: heatPerShot 0.085 (about 12 shots in a row), cool delay 0.35 s, cool 0.55/s, overheated lock until cool (0.5/s, 2 s); " +
+                          "useAmmo on, maxAmmo 60, startAmmo 40, respawnAmmo 30; overheatSound gun_overheat 0.85, cooledSound gun_cooled 0.6, drySound gun_dry 0.7; " +
+                          "HUD + GunStatusDisplay (builds a heat bar + cell count 58 px under the crosshair at runtime, Gun mode only; LiberationSans SDF)");
         var camRig = Object.FindAnyObjectByType<ThirdPersonCamera>();
         var cso = new SerializedObject(camRig);
         cso.FindProperty("collisionMask").intValue = ignoreBoundary;
@@ -369,11 +392,13 @@ public static partial class ForestEscapeBuilder
         report.Append(InstallTutorial(zones));
         var game = Object.FindAnyObjectByType<GameStateManager>();
         var gameSo = new SerializedObject(game);
-        gameSo.FindProperty("nextLevelScene").stringValue = "";
+        // Chapter 02 (the motorcycle chase) follows the cave once its scene exists (ForestChaseBuilder).
+        bool chaseExists = System.IO.File.Exists(ForestChaseBuilder.ScenePath);
+        gameSo.FindProperty("nextLevelScene").stringValue = chaseExists ? ForestChaseBuilder.SceneName : "";
         gameSo.FindProperty("victoryTitle").stringValue = "FOREST ESCAPED";
         gameSo.FindProperty("victorySubtitle").stringValue = "The robot slips into the dark of the cave. Whatever is hunting it will have to follow.";
         gameSo.ApplyModifiedPropertiesWithoutUndo();
-        report.AppendLine("  GameFlow/GameStateManager: nextLevelScene '' (last level for now), victoryTitle 'FOREST ESCAPED', victorySubtitle set");
+        report.AppendLine($"  GameFlow/GameStateManager: nextLevelScene '{(chaseExists ? ForestChaseBuilder.SceneName : "")}' ({(chaseExists ? "the cave continues into Chapter 02" : "last level for now")}), victoryTitle 'FOREST ESCAPED', victorySubtitle set");
         BuildCaveEnding(cave, lighting, game, e.Final, objective);
         report.Append(Chapter01IntroBuilder.InstallIntoOpenScene(Chapter01IntroBuilder.Part2Forest)); // Chapter 01 story part 2 + gun as a story unlock
 
@@ -521,7 +546,6 @@ public static partial class ForestEscapeBuilder
 
     private static void BuildWater(Transform parent)
     {
-        var mat = riverWaterMat;
         foreach (var c in channels)
         {
             if (float.IsNaN(c.Water)) continue;
@@ -534,9 +558,10 @@ public static partial class ForestEscapeBuilder
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = mat;
+            mr.sharedMaterial = WaterFor(c);
             mr.shadowCastingMode = ShadowCastingMode.Off;
-            report.AppendLine($"  Water/Water_{c.Name}: strip mesh along the channel at y {c.Water}, RiverWater.mat (Polytope water shader, natural colours, generated HD normal map), no shadows, no collider");
+            mr.receiveShadows = false;
+            report.AppendLine($"  Water/Water_{c.Name}: strip mesh along the channel at y {c.Water} (UV0 0.1 per metre, V downstream; UV1.x -1..1 across), {mr.sharedMaterial.name}.mat (Platformer3D/Flowing Water), no shadows, no collider");
         }
     }
 
@@ -545,6 +570,7 @@ public static partial class ForestEscapeBuilder
         var v = new List<Vector3>();
         var t = new List<int>();
         var uv = new List<Vector2>();
+        var across = new List<Vector2>();
         float run = 0f;
         for (int i = 0; i < line.Length; i++)
         {
@@ -555,6 +581,7 @@ public static partial class ForestEscapeBuilder
             v.Add(new Vector3(line[i].x - side.x, y, line[i].y - side.y));
             v.Add(new Vector3(line[i].x + side.x, y, line[i].y + side.y));
             uv.Add(new Vector2(0f, run * 0.1f)); uv.Add(new Vector2(halfWidth * 0.2f, run * 0.1f));
+            across.Add(new Vector2(-1f, run)); across.Add(new Vector2(1f, run));
             if (i > 0)
             {
                 int k = v.Count - 4;
@@ -564,6 +591,7 @@ public static partial class ForestEscapeBuilder
         var mesh = new UnityEngine.Mesh { name = name };
         mesh.SetVertices(v);
         mesh.SetUVs(0, uv);
+        mesh.SetUVs(1, across);
         mesh.SetTriangles(t, 0);
         mesh.RecalculateNormals();
         mesh.RecalculateTangents();
@@ -898,6 +926,11 @@ public static partial class ForestEscapeBuilder
         Prop(K + "Rock_6", arena, G(-1f, 431.5f), 160f, 0.9f, "ArenaCover_C", keepCollider: true);
         Prop(K + "Rock_4", arena, G(-6.5f, 407f), 0f, 1.4f, "DropRock_W", keepCollider: true);
         Prop(K + "Rock_5", arena, G(6.5f, 407.3f), 90f, 1.5f, "DropRock_E", keepCollider: true);
+        // 2026-12-14 (owner: rocks were blocking the path): every hand-placed rock keeps a 2.2 m lane either side of the
+        // path's centre line clear; cover rocks still stand beside the trail.
+        foreach (var t in new[] { trail, clearing, meadow, ridge, grove, arena })
+            foreach (Transform child in t)
+                if (child.name.Contains("Rock") || child.name.Contains("Cover")) KeepTrailLane(child.gameObject, 2.2f);
         report.AppendLine("  hand-placed dressing (all on the ground; rocks are Jermesa rocks, logs are bark logs): trail FallenLog_A/B (capsule colliders, 0.55-0.6 m hops), TrailRock_A/B, LogPile_1..3; " +
                           "clearing rocks + ClearingLog; meadow rock; GladeLog; ravine floor boulders (no colliders); ridge Cover_A/B/C; GroveLog_A/B + GroveRock; arena ArenaCover_A/B/C and rocks either side of the drop");
     }
@@ -1001,7 +1034,8 @@ public static partial class ForestEscapeBuilder
         var trees = Group("Trees", vegetation);
         var bushes = Group("Bushes", vegetation);
         var rocks = Group("Rocks", vegetation);
-        int treeCount = 0, colliders = 0, bushCount = 0, rockCount = 0, mountains = 0;
+        rocks.gameObject.AddComponent<NonWalkableSurface>(); // loose rocks by the path edge: not stepping stones out of the level
+        int treeCount = 0, colliders = 0, bushCount = 0, rockCount = 0, mountains = 0, rocksLeftOut = 0;
         bool NearRock(float x, float z, float r)
         {
             foreach (var q in placedRocks) if ((q.x - x) * (q.x - x) + (q.z - z) * (q.z - z) < r * r) return true;
@@ -1010,7 +1044,7 @@ public static partial class ForestEscapeBuilder
 
         // Trees (Jermesa tree_01): jittered 5.2 m grid on the valley sides (2.5..20 m outside the path edge).
         for (float x = TerrainX0 + 4f; x < -TerrainX0 - 4f; x += 5.2f)
-            for (float z = -20f; z < 705f; z += 5.2f)
+            for (float z = -20f; z < 785f; z += 5.2f)
             {
                 float px = x + ((float)rng.NextDouble() - 0.5f) * 4.5f, pz = z + ((float)rng.NextDouble() - 0.5f) * 4.5f;
                 Corridor(px, pz, out _, out float e, out _, out _);
@@ -1033,7 +1067,7 @@ public static partial class ForestEscapeBuilder
 
         // Bushes (leaf cards): along the path edges, outside the trail.
         for (float x = TerrainX0 + 2f; x < -TerrainX0 - 2f; x += 3.5f)
-            for (float z = -15f; z < 700f; z += 3.5f)
+            for (float z = -15f; z < 780f; z += 3.5f)
             {
                 float px = x + ((float)rng.NextDouble() - 0.5f) * 2.5f, pz = z + ((float)rng.NextDouble() - 0.5f) * 2.5f;
                 Corridor(px, pz, out _, out float e, out _, out _);
@@ -1046,7 +1080,7 @@ public static partial class ForestEscapeBuilder
 
         // Loose rocks inside the valley sides (Jermesa rocks; collision kept where reachable).
         for (float x = TerrainX0 + 6f; x < -TerrainX0 - 6f; x += 9f)
-            for (float z = -10f; z < 690f; z += 9f)
+            for (float z = -10f; z < 770f; z += 9f)
             {
                 float px = x + ((float)rng.NextDouble() - 0.5f) * 6f, pz = z + ((float)rng.NextDouble() - 0.5f) * 6f;
                 Corridor(px, pz, out _, out float e, out _, out _);
@@ -1056,12 +1090,14 @@ public static partial class ForestEscapeBuilder
                 double roll = rng.NextDouble();
                 string rp = roll < 0.15 ? PT + "Rocks/PT_Menhir_Rock_02" : K + "Rock_" + (1 + rng.Next(6));
                 float rockScale = 0.8f + (float)rng.NextDouble() * 0.9f;
-                Prop(rp, rocks, g - Vector3.up * (0.25f + 0.2f * rockScale), (float)rng.NextDouble() * 360f, rockScale, null, keepCollider: e < BoundaryOffset + 2f);
+                var loose = Prop(rp, rocks, g - Vector3.up * (0.25f + 0.2f * rockScale), (float)rng.NextDouble() * 360f, rockScale, null, keepCollider: e < BoundaryOffset + 2f);
+                Footprint(loose, out float looseEdge, out _, out _);
+                if (looseEdge < 0.5f) { Object.DestroyImmediate(loose); rocksLeftOut++; continue; } // would reach into the corridor
                 rockCount++;
             }
 
         // Backdrop mountains (Jermesa mountain_terrain_01) beyond the valley sides.
-        for (float z = -30f; z < 760f; z += 26f)
+        for (float z = -30f; z < 840f; z += 26f)
             foreach (float side in new[] { -1f, 1f })
             {
                 float px = side * (42f + (float)rng.NextDouble() * 22f), pz = z + ((float)rng.NextDouble() - 0.5f) * 10f;
@@ -1072,7 +1108,7 @@ public static partial class ForestEscapeBuilder
                 mountains++;
             }
         report.AppendLine($"  vegetation: {treeCount} trees (Jermesa tree_01 via ForestTree, scale 1.2-1.8, height x0.9-1.2, random yaw; kept clear of the cliff rocks), {colliders} reachable ones with a trunk CapsuleCollider (local r 0.2, h 4); " +
-                          $"{bushCount} leaf-card bushes along the path edges (no colliders); {rockCount} loose rocks (Jermesa rock_set, collision where reachable); {mountains} backdrop mountains (Jermesa mountain_terrain_01, sunk below their footprint, no colliders); " +
+                          $"{bushCount} leaf-card bushes along the path edges (no colliders); {rockCount} loose rocks (Jermesa rock_set, collision where reachable, NonWalkableSurface; {rocksLeftOut} left out because they reached within 0.5 m of the corridor edge); {mountains} backdrop mountains (Jermesa mountain_terrain_01, sunk below their footprint, no colliders); " +
                           "ground cover is the terrain's detail grass and wildflowers (no low-poly plants, flowers or mushrooms left)");
     }
 
@@ -1179,7 +1215,7 @@ public static partial class ForestEscapeBuilder
 
     private class Encounters
     {
-        public EncounterController E1, E2, E3, E4, E5, E6, E7, E8, E10, E11, Final;
+        public EncounterController E1, E2, E3, E4, E5, E6, E7, E8, E10, E11, E12, Final;
         public EncounterController[] All;
         public List<GameObject> Spawned = new List<GameObject>();
     }
@@ -1429,7 +1465,8 @@ public static partial class ForestEscapeBuilder
             ("WATERFALL POOL", new Vector3(0f, 9f, 419f), new Vector3(28f, 14f, 44f), Spawn(0f, 400f), new[] { e.E10 }),
             ("PINE GROVE", new Vector3(-1f, 11f, 485f), new Vector3(30f, 10f, 34f), Spawn(0f, 471f), new[] { e.E8 }),
             ("ROCK CANYON", new Vector3(0f, 11f, 541f), new Vector3(24f, 12f, 72f), Spawn(0f, 507f), new[] { e.E11 }),
-            ("CAVE MOUTH", new Vector3(0f, 7f, 604f), new Vector3(34f, 12f, 36f), Spawn(0f, 589.5f), new[] { e.Final }),
+            ("MOSSY HOLLOW", new Vector3(-1f, 10f, 618f), new Vector3(30f, 14f, 54f), Spawn(0f, 592f), new[] { e.E12 }),
+            ("CAVE MOUTH", new Vector3(0f, 7f, W(424f)), new Vector3(34f, 12f, 36f), Spawn(0f, W(409.5f)), new[] { e.Final }),
         };
         for (int i = 0; i < list.Length; i++)
         {
@@ -1449,6 +1486,7 @@ public static partial class ForestEscapeBuilder
         var g2n = Respawn(parent, "Gorge2_RespawnSpire", p.SpireTop + new Vector3(-1.2f, 0.05f, -1.8f));
         var ps = Respawn(parent, "Pool_RespawnSouth", Spawn(0f, 403f));
         var pn = Respawn(parent, "Pool_RespawnIsland", new Vector3(0.9f, 6.65f, 426.6f));
+        var hs = Respawn(parent, "HollowStream_Respawn", Spawn(-2f, 614f));
         var start = Respawn(parent, "LevelStart_Respawn", new Vector3(0f, 0.05f, 2.5f));
         FallZone(parent, "River1_Water", new Vector3(0f, -2.6f, 106f), new Vector3(30f, 2f, 22f), r1, 10f);
         FallZone(parent, "River2_Water_South", new Vector3(0f, -2.6f, 155.4f), new Vector3(30f, 2f, 15.2f), r2s, 10f);
@@ -1459,7 +1497,8 @@ public static partial class ForestEscapeBuilder
         FallZone(parent, "Gorge2_Drop_North", new Vector3(0f, -12f, 360f), new Vector3(46f, 4f, 15f), g2n, 10f);
         FallZone(parent, "Pool_Water_South", new Vector3(0f, 3.8f, 415.5f), new Vector3(30f, 2f, 13f), ps, 10f);
         FallZone(parent, "Pool_Water_North", new Vector3(0f, 3.8f, 429f), new Vector3(30f, 2f, 14f), pn, 10f);
-        FallZone(parent, "WorldSafetyNet", new Vector3(0f, -45f, 340f), new Vector3(400f, 10f, 900f), start, 0f);
+        FallZone(parent, "HollowStream_Water", new Vector3(0f, 4.9f, 624f), new Vector3(60f, 2f, 9f), hs, 10f);
+        FallZone(parent, "WorldSafetyNet", new Vector3(0f, -45f, 380f), new Vector3(400f, 10f, 1000f), start, 0f);
 
         var skulls = new (string n, Vector3 p)[]
         {
@@ -1469,9 +1508,10 @@ public static partial class ForestEscapeBuilder
             ("Gorge1", new Vector3(-2f, 4.5f, 284.0f)), ("Gorge1", new Vector3(-2f, 4.5f, 294.3f)),
             ("Gorge2", new Vector3(-6f, 4.5f, 344f)), ("Gorge2", new Vector3(-2f, 4.5f, 359.8f)),
             ("Pool", new Vector3(-6f, 5.6f, 416f)), ("Pool", new Vector3(6f, 5.6f, 428f)),
+            ("Hollow", new Vector3(-5f, 6.7f, 624.5f)), ("Hollow", new Vector3(5f, 6.7f, 623.5f)),
         };
         for (int i = 0; i < skulls.Length; i++) LivesCheckpointSetup.Skull(hazards, $"HazardSkull_{skulls[i].n}_{i + 1}", skulls[i].p, 2.4f);
-        report.AppendLine($"  fall hazard skulls: {skulls.Length} (2 per river, the ravine and the pool beside the jump lines; in the gorges under the bridge gaps) as in the lab: red, face the camera, bob");
+        report.AppendLine($"  fall hazard skulls: {skulls.Length} (2 per river, the ravine, the pool and the hollow's stream beside the jump lines; in the gorges under the bridge gaps) as in the lab: red, face the camera, bob");
     }
 
     private static Transform Respawn(Transform parent, string name, Vector3 position)
@@ -1494,7 +1534,7 @@ public static partial class ForestEscapeBuilder
         report.AppendLine($"  fall zone {name}: centre {centre} size {size} → {respawn.name} {respawn.position}, {percent}% max health (never lethal), kills enemies that fall in");
     }
 
-    private class TutorialZones { public TutorialZone Start, Clearing, River, Rapids, Glade, Ridge, Gorge, Waterfall, Canyon, Arena; }
+    private class TutorialZones { public TutorialZone Start, Clearing, Supplies, River, Rapids, Glade, Ridge, Gorge, Waterfall, Canyon, Hollow, Arena; }
 
     private static TutorialZones BuildTutorialZones(Transform parent)
     {
@@ -1508,6 +1548,7 @@ public static partial class ForestEscapeBuilder
         {
             Start = Z("Zone_LabExit", new Vector3(0f, 2f, 6f), new Vector3(16f, 6f, 20f)),
             Clearing = Z("Zone_WalkerClearing", new Vector3(5f, 2.5f, 62f), new Vector3(26f, 6f, 8f)),
+            Supplies = Z("Zone_Supplies", new Vector3(3f, 2.5f, 86f), new Vector3(16f, 6f, 5f)),
             River = Z("Zone_RiverCrossing", new Vector3(1f, 2f, 92f), new Vector3(20f, 6f, 8f)),
             Rapids = Z("Zone_RiverRapids", new Vector3(0f, 2f, 146f), new Vector3(20f, 6f, 8f)),
             Glade = Z("Zone_BatGlade", new Vector3(-8f, 3f, 197f), new Vector3(26f, 6f, 6f)),
@@ -1515,7 +1556,8 @@ public static partial class ForestEscapeBuilder
             Gorge = Z("Zone_GorgeBridge", new Vector3(0f, 10.5f, 349f), new Vector3(10f, 6f, 8f)),
             Waterfall = Z("Zone_WaterfallPool", new Vector3(0f, 8.5f, 400f), new Vector3(24f, 6f, 6f)),
             Canyon = Z("Zone_RockCanyon", new Vector3(0f, 10.5f, 510f), new Vector3(22f, 6f, 6f)),
-            Arena = Z("Zone_CaveMouth", new Vector3(0f, 6.5f, 590f), new Vector3(20f, 5f, 6f)),
+            Hollow = Z("Zone_MossyHollow", new Vector3(-2f, 10f, 600f), new Vector3(22f, 6f, 6f)),
+            Arena = Z("Zone_CaveMouth", new Vector3(0f, 6.5f, W(410f)), new Vector3(20f, 5f, 6f)),
         };
     }
 
@@ -1634,6 +1676,8 @@ public static partial class ForestEscapeBuilder
         string arena = "Robots, bats and a turret - deal with the turret on the ledge first, and keep moving";
         string pool = "The far side of the pool is in a turret's range - wait on the stone for a burst to end, then ride over and hide behind the island rock";
         string canyonHint = "Walkers below, a turret on the ledge - push from rock to rock and keep moving";
+        string supplies = "Beaten robots drop blue energy cells for the blaster - and holding the trigger too long overheats it. Green kits repair you";
+        string hollow = "Hop the stones over the stream - a bat guards the water and walkers wait on the far bank";
         var data = new (TutorialPrompts.Action action, TutorialZone zone, bool always, float duration, string kb, string pad, string touch)[]
         {
             (TutorialPrompts.Action.Hint, z.Start, false, 6f,
@@ -1645,6 +1689,7 @@ public static partial class ForestEscapeBuilder
                 "Walker ahead - shoot it before it reaches you, or switch to fists " + Key("Right Mouse") + "and punch",
                 "Walker ahead - shoot it before it reaches you, or switch to fists " + Key("Y") + "and punch",
                 "Walker ahead - shoot it before it reaches you, or switch to fists " + Key("MODE") + "and punch"),
+            (TutorialPrompts.Action.Hint, z.Supplies, false, 7f, supplies, supplies, supplies),
             (TutorialPrompts.Action.Hint, z.River, false, 6f, river, river, river),
             (TutorialPrompts.Action.Hint, z.Rapids, false, 6f, rapids, rapids, rapids),
             (TutorialPrompts.Action.Hint, z.Glade, false, 7f, bat, bat, bat),
@@ -1652,6 +1697,7 @@ public static partial class ForestEscapeBuilder
             (TutorialPrompts.Action.Hint, z.Gorge, false, 6f, gorge, gorge, gorge),
             (TutorialPrompts.Action.Hint, z.Waterfall, false, 7f, pool, pool, pool),
             (TutorialPrompts.Action.Hint, z.Canyon, false, 6f, canyonHint, canyonHint, canyonHint),
+            (TutorialPrompts.Action.Hint, z.Hollow, false, 6f, hollow, hollow, hollow),
             (TutorialPrompts.Action.Hint, z.Arena, false, 5f, arena, arena, arena),
         };
         var steps = so.FindProperty("steps");
@@ -1670,7 +1716,7 @@ public static partial class ForestEscapeBuilder
         so.ApplyModifiedPropertiesWithoutUndo();
         sb.AppendLine("    HUD/TutorialPrompt (new): bottom-centre 860 x 92 at y 300; CanvasGroup alpha 0; Backing image (0.02,0.05,0.09,0.6); cyan Accent 5 px; Label TMP 30 (auto-size 20-30); AudioSource 2D 0.6 + ui_prompt; " +
                       "TutorialPrompts startDelay 6.5, prefsKey Tutorial.ForestEscape; steps: Hint blaster controls (Zone_LabExit, 6 s), Attack 'Fire' (always), Hint walker (Zone_WalkerClearing), " +
-                      "Hint rafts (Zone_RiverCrossing), Hint knock walkers in (Zone_RiverRapids), Hint bats (Zone_BatGlade, 7 s), Hint turrets (Zone_TurretRidge, 7 s), Hint spire (Zone_GorgeBridge), Hint pool (Zone_WaterfallPool, 7 s), Hint canyon (Zone_RockCanyon), Hint arena (Zone_CaveMouth, 5 s)");
+                      "Hint cells / overheat / repair kits (Zone_Supplies, 7 s), Hint rafts (Zone_RiverCrossing), Hint knock walkers in (Zone_RiverRapids), Hint bats (Zone_BatGlade, 7 s), Hint turrets (Zone_TurretRidge, 7 s), Hint spire (Zone_GorgeBridge), Hint pool (Zone_WaterfallPool, 7 s), Hint canyon (Zone_RockCanyon), Hint hollow stones (Zone_MossyHollow), Hint arena (Zone_CaveMouth, 5 s)");
         return sb.ToString();
     }
 
@@ -1721,10 +1767,11 @@ public static partial class ForestEscapeBuilder
         so.FindProperty("driftSpeed").floatValue = 1.1f;
         so.FindProperty("driftDirection").vector3Value = Vector3.forward;
         so.FindProperty("swell").objectReferenceValue = swell;
+        so.FindProperty("continueToNextLevel").boolValue = true; // with a next level (the chase) the fade goes straight on; without one, the results show
         so.ApplyModifiedPropertiesWithoutUndo();
         report.AppendLine("  CaveFadeOut (new root canvas, overlay sort 150): full-screen Black image (0.005,0.008,0.01), CanvasGroup alpha 0; " +
                           "S13_CaveEntrance/CaveEndTrigger (box 6.5 x 4 x 1.2 at (0,6,628.8), kinematic Rigidbody, EscapeEnding: requires Encounter09_CaveMouth, locked text 'NOT SAFE YET' / 'Shake off the robots before you hide', " +
-                          "fade to black 2.6 s, hold 0.6 s, the robot walks on into the cave at 1.1 m/s, Light_CaveGlow x2, CaveSwell (cave_swell, 2D 0.9)) → results screen 'FOREST ESCAPED'");
+                          "fade to black 2.6 s, hold 0.6 s, the robot walks on into the cave at 1.1 m/s, Light_CaveGlow x2, CaveSwell (cave_swell, 2D 0.9), continueToNextLevel on) → ForestChase (Chapter 02) when it exists, else the results screen 'FOREST ESCAPED'");
     }
 
     // =================================================================================================
@@ -1875,6 +1922,111 @@ public static partial class ForestEscapeBuilder
             }
         }
         report.AppendLine($"  CHECK enemy spawns: {e.Spawned.Count} enemies, {problems} problems (walkers: ground within 1 m, no overlap with level geometry)");
+    }
+
+    // =================================================================================================
+    // Pickups (2026-12-14): repair kits lying in quiet spots, energy-cell caches before the turret fights,
+    // and energy cells dropped by every defeated enemy
+    // =================================================================================================
+
+    /// <summary>World (x, z): health kits after fights and before hard stretches; a few cell caches.
+    /// (A method, not a static field: W() reads Inserts from another partial file, and static initialisers across
+    /// partial files run in no defined order.)</summary>
+    private static (string name, bool health, float x, float z)[] PickupSpots() => new[]
+    {
+        ("Health_ClearingExit", true, 6.5f, 89f),
+        ("Health_MeadowExit", true, -4.5f, 141.5f),
+        ("Health_RapidsLanding", true, 3f, 178f),
+        ("Health_GladeEdge", true, -16f, 214f),
+        ("Health_AscentTop", true, 3f, 264f),
+        ("Cells_RidgeApproach", false, -4f, 308f),
+        ("Health_RidgeEnd", true, 5f, 331f),
+        ("Health_PoolLanding", true, -4f, 441f),
+        ("Cells_PoolExit", false, 4f, 462f),
+        ("Health_GroveExit", true, -6f, 497f),
+        ("Cells_CanyonEntry", false, 2.5f, 505f),
+        ("Health_CanyonEnd", true, -3f, 576f),
+        ("Cells_HollowEntry", false, 3f, 593f),
+        ("Health_HollowSouth", true, -8f, 612f),
+        ("Health_HollowNorth", true, -2f, 648f),
+        ("Cells_ArenaDrop", false, 7f, W(409f)),
+        ("Health_ArenaSide", true, -11f, W(420f)),
+    };
+
+    private static void PlacePickups()
+    {
+        var group = Group("Pickups");
+        var health = Load(PickupPrefabBuilder.HealthPath);
+        var cells = Load(PickupPrefabBuilder.AmmoPath);
+        Physics.SyncTransforms();
+        int placed = 0;
+        var spots = PickupSpots();
+        foreach (var (name, isHealth, x, z) in spots)
+        {
+            // On the ground (or a rock pillar), inside the corridor, nothing solid around it; nudged towards the
+            // path's centre line if the spot is taken.
+            Vector2 spot = new Vector2(x, z);
+            Vector3 at = Vector3.zero;
+            bool ok = false;
+            for (int k = 0; k < 8 && !ok; k++)
+            {
+                if (TryGround(spot.x, spot.y, out Vector3 g, out Vector3 normal, true) && normal.y > 0.8f)
+                {
+                    Corridor(spot.x, spot.y, out _, out float e, out _, out _);
+                    at = g + Vector3.up * 0.55f;
+                    bool blocked = false;
+                    foreach (var c in Physics.OverlapSphere(at, 0.45f, ~(1 << BoundaryLayer), QueryTriggerInteraction.Ignore))
+                        if (!terrainColliders.Contains(c)) { blocked = true; break; }
+                    ok = e < -0.6f && !blocked;
+                }
+                if (!ok) spot = Vector2.MoveTowards(spot, NearestOnPath(spot.x, spot.y), 0.8f);
+            }
+            if (!ok) { report.AppendLine($"  CHECK WARNING: pickup {name} found no clear ground near ({x}, {z})"); continue; }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(isHealth ? health : cells, group);
+            go.name = name;
+            go.transform.SetPositionAndRotation(at, Quaternion.identity);
+            if (!isHealth)
+            {
+                var so = new SerializedObject(go.GetComponent<AmmoPickup>());
+                so.FindProperty("cells").intValue = 12;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            placed++;
+            string kind = isHealth ? "HealthPickup, 35% of max health" : "AmmoPickup cache, 12 cells";
+            string nudged = (new Vector2(at.x, at.z) - new Vector2(x, z)).sqrMagnitude > 0.01f ? $" (nudged from ({x}, {z}))" : "";
+            report.AppendLine($"  pickup Pickups/{name} ({kind}) at {at}{nudged}");
+        }
+        report.AppendLine($"  pickups: {placed} of {spots.Length} placed (prefabs from PickupPrefabBuilder; placed pickups never expire)");
+    }
+
+    /// <summary>Every enemy drops energy cells when it dies (EnemyLootDrop): walkers 85%, bats always, turrets two.</summary>
+    private static void AddLootDrops(Encounters e)
+    {
+        var ammo = Load(PickupPrefabBuilder.AmmoPath).GetComponent<AmmoPickup>();
+        int walkers = 0, bats = 0, turrets = 0;
+        foreach (var go in e.Spawned)
+        {
+            if (go == null || go.GetComponent<EnemyHealth>() == null) continue;
+            bool turret = go.GetComponent<TurretEnemy>() != null, bat = go.GetComponent<EnemyBat>() != null;
+            var drop = go.AddComponent<EnemyLootDrop>();
+            var so = new SerializedObject(drop);
+            so.FindProperty("ammoPrefab").objectReferenceValue = ammo;
+            so.FindProperty("chance").floatValue = turret || bat ? 1f : 0.85f;
+            so.FindProperty("count").intValue = turret ? 2 : 1;
+            so.FindProperty("cellsPerPickup").intValue = 8;
+            so.FindProperty("dropHeight").floatValue = turret ? 1.4f : bat ? 0.2f : 0.8f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            if (turret) turrets++; else if (bat) bats++; else walkers++;
+        }
+        report.AppendLine($"  enemy drops: EnemyLootDrop (AmmoPickup, 8 cells each) on {walkers} walkers (85%), {bats} bats (always), {turrets} turrets (two pickups); drops pop out in an arc, fly to the player within 2.5 m, blink out after 30 s");
+    }
+
+    private static void SetCue(SerializedObject so, string cue, string clip, float volume)
+    {
+        var clips = so.FindProperty(cue + ".clips");
+        clips.arraySize = 1;
+        clips.GetArrayElementAtIndex(0).objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + clip + ".wav");
+        so.FindProperty(cue + ".volume").floatValue = volume;
     }
 
     // =================================================================================================

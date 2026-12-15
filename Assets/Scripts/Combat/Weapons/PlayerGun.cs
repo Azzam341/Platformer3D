@@ -14,6 +14,10 @@ using UnityEngine.Pool;
 ///      leaves the muzzle towards the target point. Hits burst like a punch hit and shake the camera slightly.
 /// There is no firing clip, so the shot happens on the frame of the press; a firing clip's animation event can call
 /// <see cref="FireFromAnimationEvent"/> instead.
+///   4. Limits (2026-12-14): every shot adds heat; at full heat the blaster overheats (vent hiss, sparks, pulsing red
+///      coils) and stays locked until it has fully cooled, so it can't be fired non-stop from a distance. Each shot
+///      also uses one energy cell (<see cref="Ammo"/>); cells come from <see cref="AmmoPickup"/>s that defeated enemies
+///      drop. With no cells the trigger only clicks: switch to fists. A checkpoint respawn refills to a minimum.
 /// </summary>
 [DefaultExecutionOrder(100)] // after the Animator, the camera and the other player LateUpdates
 [RequireComponent(typeof(PlayerController), typeof(PlayerWeaponMode))]
@@ -45,6 +49,30 @@ public class PlayerGun : MonoBehaviour
     [SerializeField, Range(0.03f, 2f)] private float fireInterval = 0.16f;
     [Tooltip("Shots only fire once the gun is at least this far drawn (stops shots during the switch).")]
     [SerializeField, Range(0f, 1f)] private float minReadyWeight = 0.6f;
+
+    [Header("Heat (overheat)")]
+    [Tooltip("Heat added per shot (1 = overheated). 0.085 = about 12 shots in a row.")]
+    [SerializeField, Range(0f, 0.5f)] private float heatPerShot = 0.085f;
+    [Tooltip("Seconds after the last shot before the blaster starts to cool.")]
+    [SerializeField, Range(0f, 2f)] private float coolDelay = 0.35f;
+    [Tooltip("Heat lost per second while cooling normally.")]
+    [SerializeField, Range(0.05f, 3f)] private float coolRate = 0.55f;
+    [Tooltip("Heat lost per second while overheated. The blaster stays locked until it is fully cool (1 / this = seconds).")]
+    [SerializeField, Range(0.05f, 3f)] private float overheatCoolRate = 0.5f;
+    [Tooltip("Colour the energy coils shift towards as the heat builds (they pulse it while overheated).")]
+    [SerializeField] private Color hotColor = new Color(1f, 0.32f, 0.08f);
+    [SerializeField] private ImpactSettings overheatBurst = new ImpactSettings
+    {
+        color = new Color(1f, 0.45f, 0.12f), sparkCount = 18, sparkSpeed = new Vector2(1.5f, 3.5f), upwardBias = 1.5f, forwardBias = 0.2f, flashSize = 0.35f,
+    };
+
+    [Header("Energy cells (ammo)")]
+    [Tooltip("Off: unlimited shots (only the heat limits firing).")]
+    [SerializeField] private bool useAmmo = true;
+    [SerializeField, Range(1, 999)] private int maxAmmo = 60;
+    [SerializeField, Range(0, 999)] private int startAmmo = 40;
+    [Tooltip("After a checkpoint respawn the blaster has at least this many cells, so a death never leaves it empty.")]
+    [SerializeField, Range(0, 999)] private int respawnAmmo = 30;
 
     [Header("Projectile")]
     [SerializeField] private LaserBolt boltPrefab;
@@ -86,6 +114,12 @@ public class PlayerGun : MonoBehaviour
     [Header("Sound")]
     [SerializeField] private AudioSource audioSource;
     [SerializeField] private SoundCue fireSound = new SoundCue();
+    [Tooltip("Vent hiss when the blaster overheats.")]
+    [SerializeField] private SoundCue overheatSound = new SoundCue();
+    [Tooltip("Soft ready tone when an overheated blaster has cooled down.")]
+    [SerializeField] private SoundCue cooledSound = new SoundCue();
+    [Tooltip("Dry click when the trigger is pulled with no energy cells left.")]
+    [SerializeField] private SoundCue drySound = new SoundCue { cooldown = 0.35f };
 
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -104,6 +138,11 @@ public class PlayerGun : MonoBehaviour
     private float muzzleLightIntensity;
     private readonly RaycastHit[] aimHits = new RaycastHit[24];
     private bool fireRequestedByEvent;
+    private float heat;
+    private bool overheated;
+    private float lastShotTime = float.NegativeInfinity;
+    private int ammo;
+    private CheckpointManager checkpoints;
 
     /// <summary>World point the gun aims at this frame.</summary>
     public Vector3 AimPoint { get; private set; }
@@ -111,6 +150,22 @@ public class PlayerGun : MonoBehaviour
     public bool AimOnTarget { get; private set; }
     /// <summary>Raised on every shot.</summary>
     public event Action Fired;
+
+    /// <summary>0 = cold, 1 = overheated.</summary>
+    public float Heat01 => heat;
+    /// <summary>True while the blaster is locked after overheating (until it has fully cooled).</summary>
+    public bool IsOverheated => overheated;
+    public bool UsesAmmo => useAmmo;
+    public int Ammo => ammo;
+    public int MaxAmmo => maxAmmo;
+    /// <summary>True when there is room for more energy cells.</summary>
+    public bool CanTakeAmmo => useAmmo && ammo < maxAmmo;
+    /// <summary>Raised when the blaster overheats (true) and when it has cooled again (false).</summary>
+    public event Action<bool> OverheatChanged;
+    /// <summary>Raised with the new cell count whenever it changes.</summary>
+    public event Action<int> AmmoChanged;
+    /// <summary>Raised when the trigger is pulled with no cells left.</summary>
+    public event Action DryFired;
 
     private void Awake()
     {
@@ -139,6 +194,65 @@ public class PlayerGun : MonoBehaviour
         {
             sparks = PlayerAttackEffects.CreateImpactParticles("Gun_Sparks", poolRoot, particleMaterial, true, 192, particleGlow, sparkGravity, block);
             flashes = PlayerAttackEffects.CreateImpactParticles("Gun_Flash", poolRoot, particleMaterial, false, 64, particleGlow, 0f, block);
+        }
+        ammo = Mathf.Clamp(startAmmo, 0, maxAmmo);
+        checkpoints = FindAnyObjectByType<CheckpointManager>();
+    }
+
+    private void OnEnable()
+    {
+        if (checkpoints != null) checkpoints.Respawned += OnRespawned;
+    }
+
+    private void OnDisable()
+    {
+        if (checkpoints != null) checkpoints.Respawned -= OnRespawned;
+    }
+
+    /// <summary>Checkpoint respawn: a cool blaster with at least <see cref="respawnAmmo"/> cells.</summary>
+    private void OnRespawned()
+    {
+        SetOverheated(false, silent: true);
+        heat = 0f;
+        if (useAmmo && ammo < respawnAmmo) SetAmmo(Mathf.Min(respawnAmmo, maxAmmo));
+    }
+
+    /// <summary>Adds energy cells up to the maximum. Returns how many were actually added (0 when full or unused).</summary>
+    public int AddAmmo(int amount)
+    {
+        if (!useAmmo || amount <= 0) return 0;
+        int before = ammo;
+        SetAmmo(Mathf.Min(maxAmmo, ammo + amount));
+        return ammo - before;
+    }
+
+    private void SetAmmo(int value)
+    {
+        if (value == ammo) return;
+        ammo = value;
+        AmmoChanged?.Invoke(ammo);
+    }
+
+    private void SetOverheated(bool value, bool silent = false)
+    {
+        if (value == overheated) return;
+        overheated = value;
+        if (!silent && audioSource != null) (value ? overheatSound : cooledSound).Play(audioSource);
+        if (value && muzzle != null) PlayerAttackEffects.EmitImpact(sparks, flashes, overheatBurst, muzzle.position, Vector3.up);
+        OverheatChanged?.Invoke(value);
+    }
+
+    /// <summary>Cooling: normal cooling a moment after the last shot; while overheated, locked until fully cool.</summary>
+    private void UpdateHeat(float dt)
+    {
+        if (overheated)
+        {
+            heat = Mathf.Max(0f, heat - overheatCoolRate * dt);
+            if (heat <= 0f) SetOverheated(false);
+        }
+        else if (Time.time - lastShotTime >= coolDelay)
+        {
+            heat = Mathf.Max(0f, heat - coolRate * dt);
         }
     }
 
@@ -174,6 +288,7 @@ public class PlayerGun : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (dt <= 0f || aimCamera == null) return;
+        UpdateHeat(dt); // the blaster cools in either combat mode
         UpdateFlashes(dt);
 
         float weight = weaponMode.GunWeight;
@@ -188,10 +303,15 @@ public class PlayerGun : MonoBehaviour
         var input = player.Input;
         bool wantsFire = (input != null && input.AttackHeld && weaponMode.IsGunMode) || fireRequestedByEvent;
         fireRequestedByEvent = false;
-        if (wantsFire && weight >= minReadyWeight && Time.time >= nextShotTime)
+        if (wantsFire && weight >= minReadyWeight && Time.time >= nextShotTime && !overheated)
         {
             nextShotTime = Time.time + fireInterval;
-            Fire();
+            if (useAmmo && ammo <= 0)
+            {
+                if (audioSource != null) drySound.Play(audioSource);
+                DryFired?.Invoke();
+            }
+            else Fire();
         }
     }
 
@@ -272,7 +392,11 @@ public class PlayerGun : MonoBehaviour
         energyTimeLeft = energyFlareTime;
         if (audioSource != null) fireSound.Play(audioSource);
         recoil = Mathf.Min(recoil + recoilKick, recoilKick * 2f);
+        if (useAmmo) SetAmmo(ammo - 1);
+        lastShotTime = Time.time;
+        heat = Mathf.Min(1f, heat + heatPerShot);
         Fired?.Invoke();
+        if (heat >= 1f) SetOverheated(true);
     }
 
     private void OnImpact(Vector3 point, Vector3 normal, bool damaged)
@@ -295,12 +419,18 @@ public class PlayerGun : MonoBehaviour
         if (energyRenderers.Length == 0) return;
         float k = energyTimeLeft > 0f ? energyTimeLeft / energyFlareTime : 0f;
         energyTimeLeft = Mathf.Max(0f, energyTimeLeft - dt);
+        // Heat: the coils shift from their own colour towards hot orange, and pulse while overheated.
+        float hot = Mathf.SmoothStep(0f, 1f, heat) * 0.9f;
+        float pulse = overheated ? 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.time * 9f)) : 1f;
         for (int i = 0; i < energyRenderers.Length; i++)
         {
             var r = energyRenderers[i];
             if (r == null) continue;
+            Color baseColor = energyBase[i];
+            float strength = Mathf.Max(baseColor.r, Mathf.Max(baseColor.g, baseColor.b));
+            Color heated = Color.Lerp(baseColor, hotColor * strength, hot);
             r.GetPropertyBlock(block);
-            block.SetColor(BaseColorId, energyBase[i] * Mathf.Lerp(1f, energyFlare, k));
+            block.SetColor(BaseColorId, heated * (Mathf.Lerp(1f, energyFlare, k) * pulse));
             r.SetPropertyBlock(block);
         }
     }

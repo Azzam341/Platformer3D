@@ -23,6 +23,8 @@ public class ComicStudioShot
     [Tooltip("Multiplies the intensity of the set's own lights (0 = only the shot's lights).")]
     public float sceneLights = 1f;
     public bool grass = true;
+    [Tooltip("Clear the depth pass to 'beyond the far plane', so the stylizer finds the open sky and paints it (off: the old behaviour, kept for Chapter 01's art).")]
+    public bool skyFromDepth;
     public Action<ComicStudio> stage;
 }
 
@@ -381,6 +383,149 @@ public class ComicStudio
         return go;
     }
 
+    // ---------------------------------------------------------------- Chapter 02 cast: the giant, the motorcycle, the chase road
+
+    /// <summary>
+    /// A posed, static copy of the awakened giant (Colossus prefab, Quaternius mech): <paramref name="clip"/> sampled at
+    /// <paramref name="time"/>, extra bone rotations (degrees by bone name: x = pitch forward round the giant's right
+    /// axis, y = turn round its up axis, z = roll round its forward axis, whatever the rig's bone axes), red eyes on or dark, and an optional
+    /// weathered finish (dull, dusty) for the years it stood dormant. Anchors 'eyeL'/'eyeR'/'eyes'/'head' (with prefix).
+    /// </summary>
+    public GameObject Colossus(Vector3 pos, float yaw, string clip, float time, bool eyesOn, bool weathered = false,
+                               Dictionary<string, Vector3> bones = null, string anchorPrefix = "")
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ForestChaseBuilder.ColossusPath);
+        var go = Object.Instantiate(prefab, root.transform);
+        go.name = "Colossus";
+        go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+        foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) mb.enabled = false;
+        foreach (var a in go.GetComponentsInChildren<AudioSource>(true)) a.enabled = false;
+        var anim = go.GetComponentInChildren<Animator>();
+        if (anim != null) anim.enabled = false;
+        var clips = ForestChaseBuilder.MechClips();
+        if (!string.IsNullOrEmpty(clip) && clips.TryGetValue(clip, out var c)) c.SampleAnimation(anim != null ? anim.gameObject : go, time);
+        else if (!string.IsNullOrEmpty(clip)) Debug.LogWarning("Studio: mech clip not found " + clip);
+        if (bones != null)
+        {
+            Vector3 right = go.transform.right, up = go.transform.up, fwd = go.transform.forward;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) // parents before children
+                if (bones.TryGetValue(t.name, out var e))
+                    t.rotation = Quaternion.AngleAxis(e.y, up) * Quaternion.AngleAxis(e.x, right) * Quaternion.AngleAxis(e.z, fwd) * t.rotation;
+        }
+        foreach (var t in go.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name == "EyeL" || t.name == "EyeR") t.gameObject.SetActive(eyesOn);
+            if (t.name == "EyeLight") t.gameObject.SetActive(false); // the shot adds its own red light where it wants one
+        }
+        Material dusty = null;
+        if (weathered)
+        {
+            dusty = new Material(ForestChaseBuilder.MechMaterial());
+            dusty.SetColor("_BaseColor", new Color(0.5f, 0.47f, 0.42f));
+            dusty.SetFloat("_Smoothness", 0.08f);
+            dusty.SetFloat("_Metallic", 0.15f);
+        }
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r is SkinnedMeshRenderer smr)
+            {
+                smr.updateWhenOffscreen = true;
+                if (dusty != null) smr.sharedMaterial = dusty;
+                character.Add(r);
+            }
+            else if (eyesOn && (r.name == "EyeL" || r.name == "EyeR")) character.Add(r);
+        }
+        foreach (var t in go.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name == "EyeL") anchors[anchorPrefix + "eyeL"] = t.position;
+            if (t.name == "EyeR") anchors[anchorPrefix + "eyeR"] = t.position;
+            if (t.name == "Eyes") anchors[anchorPrefix + "eyes"] = t.position;
+            if (t.name == "Head") anchors[anchorPrefix + "head"] = t.position;
+        }
+        return go;
+    }
+
+    /// <summary>A free-standing motorcycle (the CC0 model, turned to face +Z of its holder): broken (dull, dead lamp) or working.</summary>
+    public GameObject Motorcycle(Vector3 pos, Vector3 euler, bool broken, bool lampOn = false)
+    {
+        var holder = new GameObject(broken ? "BrokenMotorcycle" : "Motorcycle");
+        holder.transform.SetParent(root.transform, false);
+        holder.transform.SetPositionAndRotation(pos, Quaternion.Euler(euler));
+        var fbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Motorcycle/Motorcycle.fbx");
+        var model = Object.Instantiate(fbx, holder.transform);
+        model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        model.transform.localScale = Vector3.one * ForestChaseBuilder.BikeScale;
+        ForestChaseBuilder.PaintBike(model, broken);
+        if (broken && lampOn)
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) if (mats[i] != null && mats[i].name.Contains("Lamp")) mats[i] = ForestChaseBuilder.BikeMaterials(false)[2];
+                r.sharedMaterials = mats;
+            }
+        foreach (var r in model.GetComponentsInChildren<Renderer>(true)) weapon.Add(r);
+        anchors["lamp"] = holder.transform.TransformPoint(new Vector3(0f, 0.86f, 0.98f));
+        anchors["tank"] = holder.transform.TransformPoint(new Vector3(0f, 0.95f, 0.15f));
+        anchors["engine"] = holder.transform.TransformPoint(new Vector3(0f, 0.55f, -0.05f));
+        anchors["seat"] = holder.transform.TransformPoint(new Vector3(0f, 0.9f, -0.38f));
+        anchors["exhaust"] = holder.transform.TransformPoint(new Vector3(0.22f, 0.4f, -1.2f));
+        return holder;
+    }
+
+    /// <summary>Builds the chase road in a ForestChase set (the same segments, trees and bushes the level shows at its start).</summary>
+    public ChaseTrack BuildChaseTrack()
+    {
+        foreach (var go in scene.GetRootGameObjects())
+        {
+            var track = go.GetComponentInChildren<ChaseTrack>(true);
+            if (track == null) continue;
+            track.Build(null);
+            foreach (var r in track.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
+            return track;
+        }
+        Debug.LogWarning("Studio: no ChaseTrack in the set");
+        return null;
+    }
+
+    /// <summary>The set's own bike rig with the rider seated by its IK (as in the first frame of the chase).</summary>
+    public GameObject SetBike(bool lampOn = true)
+    {
+        foreach (var go in scene.GetRootGameObjects())
+        {
+            var bike = go.GetComponent<BikeController>();
+            if (bike == null) continue;
+            go.SetActive(true);
+            var rig = go.GetComponentInChildren<RiderRig>(true);
+            if (rig != null) rig.ApplyPose();
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!r.gameObject.activeInHierarchy) continue;
+                if (r is SkinnedMeshRenderer smr) { smr.updateWhenOffscreen = true; character.Add(r); }
+                else weapon.Add(r);
+            }
+            foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = lampOn;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Headlight") anchors["lamp"] = t.position;
+                if (t.name == "mixamorig:Head") anchors["riderHead"] = t.position;
+            }
+            return go;
+        }
+        Debug.LogWarning("Studio: no Bike in the set");
+        return null;
+    }
+
+    /// <summary>A copy of a material with its base map tiled (for big set pieces made from primitives).</summary>
+    public static Material Tiled(Material src, Vector2 tiling, Color? tint = null)
+    {
+        if (src == null) return Lit(new Color(0.3f, 0.3f, 0.3f), 0f, 0.2f);
+        var m = new Material(src);
+        if (m.HasProperty("_BaseMap")) m.SetTextureScale("_BaseMap", tiling);
+        if (m.HasProperty("_BumpMap")) m.SetTextureScale("_BumpMap", tiling);
+        if (tint.HasValue && m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint.Value);
+        return m;
+    }
+
     /// <summary>World centre of a robot's renderer bounds by part name (e.g. torso_mid_low).</summary>
     public static Vector3 PartCentre(GameObject robot, string part)
     {
@@ -454,7 +599,9 @@ public class ComicStudio
         SetMode(created, 0f);
         Save(cam, prefix + "_normal.png", true);
         SetMode(created, 1f);
+        if (shot.skyFromDepth) cam.backgroundColor = Color.white; // decodes past the far plane: open sky
         Save(cam, prefix + "_depth.png", true);
+        cam.backgroundColor = shot.clear;
 
         SetMode(created, 2f);
         var block = new MaterialPropertyBlock();
