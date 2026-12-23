@@ -200,6 +200,7 @@ public class SettingsMenu : MonoBehaviour
         var d = D;
         Header("VOLUME");
         Slider("Master", 0f, 100f, 5f, () => d.masterVolume * 100f, v => d.masterVolume = v / 100f, Percent, "Everything.");
+        Slider("Music", 0f, 100f, 5f, () => d.musicVolume * 100f, v => d.musicVolume = v / 100f, Percent, "The background music of each level.");
         Slider("Effects", 0f, 100f, 5f, () => d.effectsVolume * 100f, v => d.effectsVolume = v / 100f, Percent, "Footsteps, attacks, shots, enemies, impacts.");
         Slider("Ambience", 0f, 100f, 5f, () => d.ambienceVolume * 100f, v => d.ambienceVolume = v / 100f, Percent, "Room tone, wind, water, alarms, machines.");
         Slider("Story scenes", 0f, 100f, 5f, () => d.storyVolume * 100f, v => d.storyVolume = v / 100f, Percent, "Sounds of the comic story scenes.");

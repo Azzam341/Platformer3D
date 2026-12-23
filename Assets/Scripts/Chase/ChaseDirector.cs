@@ -7,15 +7,13 @@ using UnityEngine;
 ///      a hero framing that matches the comic's last panel, the giant right behind).
 ///   2. Adjustment period (<see cref="introDuration"/>, about 2.5 s): the bike rolls off at a gentle speed, the camera
 ///      settles into the chase view, nothing is on the road.
-///   3. Tutorial stretch: steering on a clear road, one log across the road to jump, one walker to steer around, then a
-///      wall of walkers across the whole road to blast through with the bike's blaster (<see cref="ChaseTutorial"/>
-///      shows each prompt as its obstacle comes into view).
-///   4. Endless chase: every new road segment (built far ahead, inside the fog) gets rows of encounters following the
-///      level-design progression — walkers (single, pairs, columns, slaloms); then logs with walkers and walls; then
-///      bats; then roadside turrets; then rocks and ravines (hazards); then everything mixed — each new kind first met
-///      alone, with a reaction window that shrinks slowly (spacing = speed x reaction time, never under a minimum).
-///      Between rows a single "filler" enemy appears more and more often, so the road is rarely empty. Every row
-///      leaves a way through: a free lane, a jump, or a walker the blaster can shoot. Speed rises with distance.
+///   3. Introduction (to about 750 m): an almost clear road that teaches one thing at a time: steer, jump, the danger
+///      meter, boost, brake, wheelie, shoot (<see cref="ChaseTutorial"/> shows each prompt).
+///   4. The chase itself is a fixed list of rows (<see cref="Plan"/>, 2026-12-24) in stages: Practice (each threat met
+///      alone, then in pairs), Escalation (turrets, rocks, ravines, combinations) and the Final Chase, with short clear
+///      stretches after the checkpoints. The lanes and sides stay random. Every row leaves a way through: a free lane,
+///      a jump, or a walker the blaster can shoot. On three of the clear stretches the giant charges
+///      (<see cref="SurgesAt"/>) with a full boost to answer it. Speed rises with distance.
 ///   5. The ending: about three minutes in (4900 m) the road is cleared and <see cref="ChaseFinale"/> takes over: the jump
 ///      over the great ravine, the giant's fall, the slide, and the level is complete. Without a finale it is endless.
 /// Everything spawned is pooled and prewarmed behind the comic (no instantiation during the ride). The world is
@@ -64,10 +62,10 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
     [SerializeField] private GameObject checkpointGatePrefab;
 
     [Header("Checkpoints (absolute metres, ascending)")]
-    [Tooltip("Where Retry resumes after being caught. Defaults: the starts of the logs, turrets and mixed stages.")]
-    [SerializeField] private float[] checkpointsAt = { 1100f, 1900f, 2800f };
+    [Tooltip("Where Retry resumes after being caught. Defaults: the starts of the ravines, turrets, combinations and the final chase.")]
+    [SerializeField] private float[] checkpointsAt = { 1100f, 1900f, 2800f, 3420f };
     [Tooltip("Road kept clear ahead of a resumed run while the bike gets up to speed (m).")]
-    [SerializeField, Range(40f, 300f)] private float checkpointClearRoad = 130f;
+    [SerializeField, Range(40f, 300f)] private float checkpointClearRoad = 100f;
 
     [Header("Hand-over from the story")]
     [SerializeField, Range(5f, 25f)] private float introSpeed = 17f;
@@ -86,29 +84,51 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
     [Tooltip("Distance over which the speed rises from start to top (m).")]
     [SerializeField, Range(500f, 20000f)] private float topSpeedDistance = 4000f;
 
-    [Header("Tutorial stretch (absolute metres)")]
-    [SerializeField] private float tutorialLogAt = 300f;
-    [SerializeField] private float tutorialWalkerAt = 480f;
-    [Tooltip("A wall of walkers across the whole road: the blaster lesson.")]
-    [SerializeField] private float tutorialWallAt = 650f;
-    [SerializeField] private float freePlayFrom = 760f;
+    [Header("The giant's charges")]
+    [Tooltip("How close behind the bike a charge brings it (m), and how long it takes (s).")]
+    [SerializeField, Range(3f, 8f)] private float surgeDistance = 4.5f;
+    [SerializeField, Range(0.3f, 5f)] private float surgeTime = 1.5f;
+    [Tooltip("The giant can't catch the rider before this point: the lessons (m).")]
+    [SerializeField] private float forgivingUntil = 800f;
 
-    [Header("Progression (absolute metres where each stage starts)")]
-    [SerializeField] private float logsFrom = 1100f;
-    [SerializeField] private float batsFrom = 1500f;
-    [SerializeField] private float turretsFrom = 1900f;
-    [SerializeField] private float hazardsFrom = 2300f;
-    [SerializeField] private float mixedFrom = 2800f;
+    /// <summary>One row of the chase: what stands where (absolute metres). A row must fit into its 30 m road segment.</summary>
+    public readonly struct Row
+    {
+        public readonly float At;
+        public readonly RowType Type;
+        public Row(float at, RowType type) { At = at; Type = type; }
+    }
 
-    [Header("Density")]
-    [Tooltip("Seconds between encounter rows at the start of free play, and at full difficulty.")]
-    [SerializeField] private Vector2 reactionTime = new Vector2(2.1f, 1.25f);
-    [SerializeField, Range(500f, 20000f)] private float reactionRampDistance = 5000f;
-    [SerializeField, Range(10f, 80f)] private float minSpacing = 22f;
-    [Tooltip("Extra spacing after the first encounter of a new kind (it is met alone).")]
-    [SerializeField, Range(1f, 3f)] private float newKindSpacing = 1.5f;
-    [Tooltip("Chance of a single filler enemy between two rows, at the start of free play and at full difficulty.")]
-    [SerializeField] private Vector2 fillerChance = new Vector2(0.45f, 0.85f);
+    /// <summary>Clear stretches where the giant charges and the rider needs the boost (absolute metres).</summary>
+    public static readonly float[] SurgesAt = { 1785f, 2850f, 4030f };
+
+    /// <summary>The whole chase, start to ending.</summary>
+    public static readonly Row[] Plan =
+    {
+        // Introduction: room for one lesson after the other (ChaseTutorial).
+        new Row(135f, RowType.LogHalf), new Row(ChaseTutorial.JumpLogAt, RowType.LogFull), new Row(565f, RowType.LogHalf),
+        new Row(ChaseTutorial.WallAt, RowType.WalkerWall),
+        // Practice: single threats, then pairs; the first ravines and bats.
+        new Row(800f, RowType.WalkerPair), new Row(845f, RowType.LogFull), new Row(905f, RowType.WalkerSlalom), new Row(975f, RowType.LogHalf),
+        new Row(1035f, RowType.WalkerWall),
+        new Row(1215f, RowType.Gap), new Row(1275f, RowType.WalkerPair), new Row(1325f, RowType.LogWalker), new Row(1395f, RowType.Bat),
+        new Row(1450f, RowType.WalkerColumn), new Row(1515f, RowType.LogFull), new Row(1575f, RowType.Gap), new Row(1625f, RowType.BatPair),
+        new Row(1695f, RowType.WalkerWall), new Row(1755f, RowType.LogWalker),
+        // Escalation: turrets and rocks, combinations closer together.
+        new Row(2010f, RowType.Turret), new Row(2070f, RowType.WalkerPair), new Row(2175f, RowType.Gap), new Row(2225f, RowType.RockWalker),
+        new Row(2285f, RowType.TurretWalker), new Row(2345f, RowType.BatPair), new Row(2405f, RowType.WalkerSlalom), new Row(2475f, RowType.Gap),
+        new Row(2525f, RowType.WalkerWall), new Row(2585f, RowType.LogWalker), new Row(2645f, RowType.Rock), new Row(2695f, RowType.Turret),
+        new Row(2740f, RowType.WalkerColumn),
+        new Row(2955f, RowType.WalkerWall), new Row(3015f, RowType.Gap), new Row(3065f, RowType.BatPair), new Row(3125f, RowType.TurretWalker),
+        new Row(3185f, RowType.LogWalker), new Row(3245f, RowType.RockWalker), new Row(3345f, RowType.Gap), new Row(3395f, RowType.WalkerWall),
+        // Final chase: the densest stretch, one breath in the middle, then the run to the ending.
+        new Row(3525f, RowType.Turret), new Row(3575f, RowType.LogFull), new Row(3615f, RowType.Gap), new Row(3665f, RowType.BatPair),
+        new Row(3725f, RowType.WalkerSlalom), new Row(3795f, RowType.Gap), new Row(3845f, RowType.RockWalker), new Row(3895f, RowType.WalkerWall),
+        new Row(3945f, RowType.LogWalker), new Row(4005f, RowType.TurretWalker),
+        new Row(4155f, RowType.WalkerWall), new Row(4205f, RowType.BatPair), new Row(4275f, RowType.Gap), new Row(4325f, RowType.LogWalker),
+        new Row(4385f, RowType.TurretWalker), new Row(4485f, RowType.Gap), new Row(4535f, RowType.RockWalker), new Row(4585f, RowType.WalkerWall),
+        new Row(4635f, RowType.Gap),
+    };
 
     [Header("Blaster")]
     [Tooltip("Metres the giant falls back for every enemy the blaster downs.")]
@@ -126,14 +146,14 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
     private enum State { Waiting, Intro, Running, Over, Finale }
     private State state = State.Waiting;
     private float introStart;
-    private float nextRowAbs = -1f;
+    private float rowsFrom;                // rows before this are left out (a resumed run's clear start)
+    private int nextSurge;
     private float bestDistance;
     private System.Random rng;
     private Transform poolRoot;
     private readonly Dictionary<GameObject, Stack<GameObject>> pools = new Dictionary<GameObject, Stack<GameObject>>();
     private readonly Dictionary<GameObject, GameObject> origin = new Dictionary<GameObject, GameObject>();
     private readonly HashSet<GameObject> inPool = new HashSet<GameObject>();
-    private readonly HashSet<RowType> introduced = new HashSet<RowType>();
     private readonly HashSet<RowType> hinted = new HashSet<RowType>();
     private float firstBatAbs = float.NaN, firstGapAbs = float.NaN, firstTurretAbs = float.NaN;
     private RowType firstTurretType = RowType.Turret;
@@ -167,14 +187,34 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(poolRoot.gameObject, gameObject.scene);
     }
 
+    private void OnCaught()
+    {
+        if (hud != null) { hud.HidePrompt(); hud.HideCheckpoint(); hud.ShowCaught(); }
+        if (bikeCamera != null) bikeCamera.ShowCatch();
+    }
+
+    /// <summary>The giant's charges on the clear stretches: the rider always gets a full boost to answer them.</summary>
+    private void TickSurges(float d)
+    {
+        if (pursuer == null) return;
+        pursuer.Forgiving = d < forgivingUntil;
+        if (nextSurge >= SurgesAt.Length || d < SurgesAt[nextSurge]) return;
+        nextSurge++;
+        if (!pursuer.Surge(surgeDistance, surgeTime)) return;
+        bike.RefillBoost();
+        if (tutorial != null) tutorial.HintSurge();
+    }
+
     private void OnEnable()
     {
+        if (pursuer != null) pursuer.CaughtBike += OnCaught;
         if (bike != null) { bike.HitHazard += OnBikeHit; bike.FellIntoGap += OnBikeFell; }
         if (blaster != null) blaster.Downed += OnDowned;
     }
 
     private void OnDisable()
     {
+        if (pursuer != null) pursuer.CaughtBike -= OnCaught;
         if (bike != null) { bike.HitHazard -= OnBikeHit; bike.FellIntoGap -= OnBikeFell; }
         if (blaster != null) blaster.Downed -= OnDowned;
     }
@@ -190,7 +230,6 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         Prewarm(turretPrefab, prewarmTurrets);
         Prewarm(shellPrefab, prewarmShells);
         Prewarm(checkpointGatePrefab, 2);
-        if (tutorial != null) tutorial.SetObstacles(tutorialLogAt, tutorialWalkerAt, tutorialWallAt);
         if (finale != null) finale.Prepare(); // cuts its ravine before the road is built
         if (Resumed && game != null && game.Stats != null)
         {
@@ -216,12 +255,17 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         {
             startAbs = cp;
             ChaseWorld.StartAt(startAbs, bike.transform.position.z);
-            nextRowAbs = startAbs + checkpointClearRoad;
+            rowsFrom = startAbs + checkpointClearRoad;
             // Threats met before this checkpoint were already introduced: no hint again.
-            if (batsFrom < startAbs) hinted.Add(RowType.Bat);
-            if (turretsFrom < startAbs) hinted.Add(RowType.Turret);
-            if (hazardsFrom < startAbs) hinted.Add(RowType.Gap);
+            foreach (var row in Plan)
+            {
+                if (row.At >= startAbs) break;
+                if (row.Type == RowType.Bat || row.Type == RowType.BatPair) hinted.Add(RowType.Bat);
+                else if (row.Type == RowType.Turret || row.Type == RowType.TurretWalker) hinted.Add(RowType.Turret);
+                else if (row.Type == RowType.Gap) hinted.Add(RowType.Gap);
+            }
         }
+        while (nextSurge < SurgesAt.Length && SurgesAt[nextSurge] <= startAbs + 20f) nextSurge++;
         while (nextCheckpoint < checkpointsAt.Length && checkpointsAt[nextCheckpoint] <= startAbs) nextCheckpoint++;
     }
 
@@ -281,7 +325,11 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         if (state == State.Intro || state == State.Running)
         {
             float d = Distance;
-            if (state == State.Running) bike.TargetSpeed = SpeedAt(d);
+            if (state == State.Running)
+            {
+                bike.TargetSpeed = SpeedAt(d);
+                if (bike.CurrentMode == BikeController.Mode.Riding) TickSurges(d);
+            }
             track.Tick(bike.transform.position.z);
             if (bike.transform.position.z > ChaseWorld.ShiftDistance) ChaseWorld.ShiftWorld(-ChaseWorld.ShiftDistance);
             if (tutorial != null)
@@ -295,9 +343,10 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
                 hud.SetDistance(d, Mathf.Max(bestDistance, d));
                 hud.SetDanger(pursuer != null ? pursuer.Proximity : 0f, true);
                 if (blaster != null) hud.SetBlaster(blaster.Heat01, blaster.IsOverheated, TotalKills);
+                hud.SetBike(bike.BoostCharge, bike.Boosting, bike.BoostLocked, bike.Braking, bike.CurrentMode == BikeController.Mode.Riding);
             }
             if (bike.CurrentMode == BikeController.Mode.Crashed) EndRun(d);
-            else
+            else if (bike.CurrentMode == BikeController.Mode.Riding)
             {
                 PassCheckpoints(d);
                 if (state == State.Running && finale != null && d >= finale.StartAt) BeginFinale(d);
@@ -343,10 +392,6 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         return Mathf.Lerp(startSpeed, topSpeed, k * k * (3f - 2f * k));
     }
 
-    private float Difficulty(float abs) => Mathf.Clamp01((abs - freePlayFrom) / reactionRampDistance);
-
-    private float Spacing(float abs) => Mathf.Max(minSpacing, SpeedAt(abs) * Mathf.Lerp(reactionTime.x, reactionTime.y, Difficulty(abs)));
-
     // ---------------------------------------------------------------- planning (IChasePlanner)
 
     public void PlanSegment(ChaseTrack.Segment seg)
@@ -363,32 +408,11 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
                 gates[i] = gate;
             }
         }
-        if (tutorialLogAt >= a0 && tutorialLogAt < a1) Spawn(seg, logFullPrefab, tutorialLogAt, 0f, 90f);
-        if (tutorialWalkerAt >= a0 && tutorialWalkerAt < a1) SpawnWalker(seg, tutorialWalkerAt, 0.4f);
-        if (tutorialWallAt >= a0 && tutorialWallAt < a1) PlaceRow(seg, RowType.WalkerWall, tutorialWallAt);
-        if (a1 <= freePlayFrom) return;
-        if (nextRowAbs < freePlayFrom) nextRowAbs = freePlayFrom + 25f;
-        float rowsEnd = finale != null ? finale.ClearFrom : float.PositiveInfinity;
-        while (nextRowAbs < a1 - 4f)
+        float rowsEnd = finale != null ? finale.ClearFrom : float.PositiveInfinity; // the clear road before the ending
+        foreach (var row in Plan)
         {
-            if (nextRowAbs >= rowsEnd) return; // the clear road before the ending
-            if (nextRowAbs < a0 + 4f) { nextRowAbs = a0 + 4f; continue; }
-            float z = nextRowAbs;
-            var type = Choose(z);
-            if (type == RowType.Gap && (z < a0 + 6f || z > a1 - 6f || seg.HasGap)) type = RowType.Rock;
-            // A long row must fit in this segment (the ground beyond it is not built yet): fall back to a short one.
-            if (z + Extent(type) > a1 - 3f) type = Compact(z);
-            bool first = introduced.Add(type);
-            PlaceRow(seg, type, z);
-            float spacing = Spacing(z);
-            nextRowAbs = z + Extent(type) + spacing * (first ? newKindSpacing : 1f);
-            // A single filler enemy in the gap before the next row (never right after a new kind, never by a ravine).
-            if (!first && rng.NextDouble() < Mathf.Lerp(fillerChance.x, fillerChance.y, Difficulty(z)))
-            {
-                float fz = z + Extent(type) + spacing * 0.5f;
-                if (fz < a1 - 3f && fz < nextRowAbs - 8f && !(seg.HasGap && fz > seg.GapStart - 8f && fz < seg.GapEnd + 6f))
-                    PlaceFiller(seg, fz);
-            }
+            if (row.At >= a1 || row.At >= rowsEnd) break;
+            if (row.At >= a0 && row.At >= rowsFrom) PlaceRow(seg, row.Type, row.At);
         }
     }
 
@@ -398,40 +422,8 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         seg.Spawned.Clear();
     }
 
-    private RowType Choose(float abs)
-    {
-        float r = (float)rng.NextDouble();
-        if (abs < logsFrom)
-            return Pick(r, (RowType.Walker, 0.2f), (RowType.WalkerPair, 0.3f), (RowType.WalkerColumn, 0.25f), (RowType.WalkerSlalom, 0.25f));
-        if (abs < batsFrom)
-            return Pick(r, (RowType.LogFull, 0.18f), (RowType.LogHalf, 0.14f), (RowType.LogWalker, 0.2f), (RowType.WalkerPair, 0.14f),
-                           (RowType.WalkerWall, 0.14f), (RowType.WalkerSlalom, 0.1f), (RowType.WalkerColumn, 0.1f));
-        if (abs < turretsFrom)
-            return Pick(r, (RowType.Bat, 0.22f), (RowType.BatPair, 0.14f), (RowType.LogWalker, 0.12f), (RowType.LogHalf, 0.1f),
-                           (RowType.WalkerPair, 0.14f), (RowType.WalkerColumn, 0.1f), (RowType.WalkerWall, 0.1f), (RowType.WalkerSlalom, 0.08f));
-        if (abs < hazardsFrom)
-            return Pick(r, (RowType.Turret, 0.26f), (RowType.TurretWalker, 0.14f), (RowType.Bat, 0.12f), (RowType.BatPair, 0.08f),
-                           (RowType.WalkerSlalom, 0.12f), (RowType.WalkerWall, 0.1f), (RowType.LogFull, 0.08f), (RowType.LogWalker, 0.1f));
-        if (abs < mixedFrom)
-            return Pick(r, (RowType.Rock, 0.18f), (RowType.Gap, 0.16f), (RowType.RockWalker, 0.14f), (RowType.Turret, 0.12f),
-                           (RowType.BatPair, 0.1f), (RowType.LogWalker, 0.1f), (RowType.WalkerPair, 0.1f), (RowType.WalkerWall, 0.1f));
-        return Pick(r, (RowType.Walker, 0.05f), (RowType.WalkerPair, 0.08f), (RowType.WalkerWall, 0.08f), (RowType.WalkerColumn, 0.07f),
-                       (RowType.WalkerSlalom, 0.08f), (RowType.LogFull, 0.07f), (RowType.LogHalf, 0.05f), (RowType.LogWalker, 0.08f),
-                       (RowType.Rock, 0.06f), (RowType.RockWalker, 0.08f), (RowType.Bat, 0.06f), (RowType.BatPair, 0.07f),
-                       (RowType.Gap, 0.07f), (RowType.Turret, 0.06f), (RowType.TurretWalker, 0.08f));
-    }
-
-    /// <summary>A short row for the end of a segment, from the kinds already in play at <paramref name="abs"/>.</summary>
-    private RowType Compact(float abs)
-    {
-        float r = (float)rng.NextDouble();
-        if (abs < logsFrom) return r < 0.5f ? RowType.Walker : RowType.WalkerPair;
-        if (abs < hazardsFrom) return r < 0.4f ? RowType.WalkerPair : r < 0.7f ? RowType.LogHalf : RowType.WalkerWall;
-        return r < 0.35f ? RowType.Rock : r < 0.7f ? RowType.WalkerPair : RowType.WalkerWall;
-    }
-
     /// <summary>How far along the road a row reaches past its start (m).</summary>
-    private static float Extent(RowType t) => t switch
+    public static float Extent(RowType t) => t switch
     {
         RowType.WalkerColumn => 14f,
         RowType.WalkerSlalom => 20f,
@@ -441,15 +433,6 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         RowType.RockWalker => 6f,
         _ => 0f,
     };
-
-    private static RowType Pick(float r, params (RowType t, float w)[] options)
-    {
-        float total = 0f;
-        foreach (var o in options) total += o.w;
-        r *= total;
-        foreach (var o in options) { if (r < o.w) return o.t; r -= o.w; }
-        return options[options.Length - 1].t;
-    }
 
     /// <summary>Lanes used for rows: three across the road.</summary>
     private static readonly float[] Lanes = { -3.2f, 0f, 3.2f };
@@ -537,15 +520,6 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
                 break;
             }
         }
-    }
-
-    /// <summary>One enemy between rows: a walker in a lane, or (later) a half log or a rock at one side.</summary>
-    private void PlaceFiller(ChaseTrack.Segment seg, float z)
-    {
-        float r = (float)rng.NextDouble();
-        if (z >= hazardsFrom && r < 0.15f) Spawn(seg, rockPrefab, z, Lanes[rng.Next(2) * 2] + Jitter(0.4f), (float)rng.NextDouble() * 360f);
-        else if (z >= logsFrom && r < 0.3f) Spawn(seg, logHalfPrefab, z, (rng.NextDouble() < 0.5 ? -1f : 1f) * 2.7f, 90f + Jitter(6f));
-        else SpawnWalker(seg, z, Lanes[rng.Next(3)] + Jitter(0.6f));
     }
 
     // ---------------------------------------------------------------- spawning (pooled)

@@ -4635,7 +4635,15 @@ MonoBehaviour:
     <color=#8FB1C6>Switch weapon</color><pos=42%>MODE
     button
 
-    <color=#8FB1C6>Pause</color><pos=42%>II button (top left)'
+    <color=#8FB1C6>Pause</color><pos=42%>II button (top left)
+
+    <color=#8FB1C6>Bike
+    boost</color><pos=42%>Hold BOOST button
+
+    <color=#8FB1C6>Bike brake</color><pos=42%>Hold
+    BRAKE button
+
+    <color=#8FB1C6>Wheelie</color><pos=42%>WHEELIE button'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -14523,7 +14531,15 @@ MonoBehaviour:
     <color=#8FB1C6>Switch weapon</color><pos=42%>Right
     Mouse
 
-    <color=#8FB1C6>Pause</color><pos=42%>Esc'
+    <color=#8FB1C6>Pause</color><pos=42%>Esc
+
+    <color=#8FB1C6>Bike
+    boost</color><pos=42%>Hold Left Shift
+
+    <color=#8FB1C6>Bike brake</color><pos=42%>Hold
+    Left Ctrl
+
+    <color=#8FB1C6>Wheelie</color><pos=42%>S / Down'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -28812,7 +28828,15 @@ MonoBehaviour:
     <color=#8FB1C6>Pause</color><pos=42%>Start
     / Select
 
-    <color=#8FB1C6>Back</color><pos=42%>B (in menus)'
+    <color=#8FB1C6>Back</color><pos=42%>B (in menus)
+
+    <color=#8FB1C6>Bike
+    boost</color><pos=42%>Hold LB
+
+    <color=#8FB1C6>Bike brake</color><pos=42%>Hold
+    LT
+
+    <color=#8FB1C6>Wheelie</color><pos=42%>Left stick back'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

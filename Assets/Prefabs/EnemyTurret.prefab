@@ -1546,12 +1546,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 55e65453a6edf034d8af3198ed466919, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
-  maxHealth: 60
-  iFrameDuration: 0.2
+  maxHealth: 90
+  iFrameDuration: 0.1
   onDeath:
     m_PersistentCalls:
       m_Calls: []
-  currentHealth: 60
+  currentHealth: 90
   isInvulnerable: 0
   invulnerableTimeLeft: 0
   isDead: 0

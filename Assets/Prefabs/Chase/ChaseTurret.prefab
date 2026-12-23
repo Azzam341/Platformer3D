@@ -1140,7 +1140,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
   maxHealth: 40
-  iFrameDuration: 0.2
+  iFrameDuration: 0.1
   onDeath:
     m_PersistentCalls:
       m_Calls: []

@@ -101,11 +101,19 @@ public class PlayerController : MonoBehaviour
         if (input != null) input.SetInputEnabled(true);
     }
 
+    private bool attackLatched, jumpLatched;
+
     private void Update()
     {
         if (input == null) return;
         float dt = Time.deltaTime;
+        // An impact freeze (HitStop) stops time for a few frames: remember a press made during it for the next moving one.
+        attackLatched |= input.AttackPressed;
+        jumpLatched |= input.JumpPressed;
         if (dt <= 0f) return;
+        bool attackPressed = attackLatched;
+        bool jumpDown = jumpLatched;
+        attackLatched = jumpLatched = false;
 
         IsGrounded = characterController.isGrounded && !onSteep;
 
@@ -116,7 +124,7 @@ public class PlayerController : MonoBehaviour
         bool control = alive && !stunned;
         Vector2 move = control ? input.MoveInput : Vector2.zero;
         bool sprint = control && input.SprintHeld;
-        bool jumpPressed = control && input.JumpPressed;
+        bool jumpPressed = control && jumpDown;
         bool jumpHeld = control && input.JumpHeld;
         bool jumpReleased = control && input.JumpReleased;
 
@@ -128,7 +136,7 @@ public class PlayerController : MonoBehaviour
             // State-machine grounding ignores single-frame ground loss (bumps, pushing against an enemy),
             // so a brief CharacterController flicker can't cancel a combo mid-swing.
             bool punchMode = WeaponMode == null || !WeaponMode.IsGunMode;
-            Combo.Tick(control && punchMode && input.AttackPressed, control, !StateMachine.IsAirborne, dt);
+            Combo.Tick(control && punchMode && attackPressed, control, !StateMachine.IsAirborne, dt);
             move *= Combo.MoveSpeedMultiplier;
             if (Combo.IsAttacking) sprint = false;
             allowRotation = Combo.AllowRotation;

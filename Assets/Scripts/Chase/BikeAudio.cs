@@ -19,7 +19,10 @@ public class BikeAudio : MonoBehaviour
     [SerializeField] private SoundCue fall = new SoundCue();
     [SerializeField] private SoundCue crash = new SoundCue();
 
-    private float rev;
+    [Tooltip("Rush when a boost starts.")]
+    [SerializeField] private SoundCue boost = new SoundCue();
+
+    private float rev, boostTone;
 
     private void Awake()
     {
@@ -35,6 +38,7 @@ public class BikeAudio : MonoBehaviour
         bike.EdgeScrape += OnScrape;
         bike.FellIntoGap += OnFall;
         bike.Crashed += OnCrash;
+        bike.BoostStarted += OnBoost;
     }
 
     private void OnDisable()
@@ -46,6 +50,7 @@ public class BikeAudio : MonoBehaviour
         bike.EdgeScrape -= OnScrape;
         bike.FellIntoGap -= OnFall;
         bike.Crashed -= OnCrash;
+        bike.BoostStarted -= OnBoost;
     }
 
     private void OnJumped() { rev = 1f; jump.Play(effects); }
@@ -54,6 +59,7 @@ public class BikeAudio : MonoBehaviour
     private void OnScrape() => scrape.Play(effects);
     private void OnFall() => fall.Play(effects);
     private void OnCrash() => crash.Play(effects);
+    private void OnBoost() { rev = 0.8f; boost.Play(effects); }
 
     private void Update()
     {
@@ -62,9 +68,10 @@ public class BikeAudio : MonoBehaviour
         if (!running) { if (engine.isPlaying) engine.Stop(); return; } // silent under the story comic
         rev = Mathf.MoveTowards(rev, 0f, Time.deltaTime * 2.5f);
         float k = Mathf.Clamp01(bike.Speed / topSpeed);
-        engine.pitch = Mathf.Lerp(enginePitch.x, enginePitch.y, k) + rev * 0.18f + (bike.Jump.Airborne ? 0.12f : 0f);
+        boostTone = Mathf.MoveTowards(boostTone, bike.Boosting ? 0.3f : -0.1f * bike.BrakeAmount, Time.deltaTime * 1.2f);
+        engine.pitch = Mathf.Lerp(enginePitch.x, enginePitch.y, k) + rev * 0.18f + (bike.Jump.Airborne ? 0.12f : 0f) + boostTone;
         float vol = Mathf.Lerp(engineVolume.x, engineVolume.y, k);
-        if (bike.CurrentMode == BikeController.Mode.Crashed) vol = Mathf.MoveTowards(engine.volume, 0f, Time.deltaTime * 0.6f);
+        if (bike.CurrentMode == BikeController.Mode.Crashed || bike.CurrentMode == BikeController.Mode.Seized) vol = Mathf.MoveTowards(engine.volume, 0f, Time.deltaTime * 0.6f);
         // The ending: the engine dies away as the slide stops (the results screen follows).
         else if (bike.CurrentMode == BikeController.Mode.Cinematic) vol *= Mathf.Clamp01(bike.Speed / 8f);
         engine.volume = vol;

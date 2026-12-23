@@ -9,6 +9,11 @@ using UnityEngine;
 /// It weaves from side to side across the road behind the bike, so it keeps showing at the lower corner of the chase
 /// camera's frame, every footfall thumps (camera shake and sound, stronger the closer it is) and its eyes glow red.
 /// <see cref="Proximity"/> (0 far .. 1 caught) feeds the HUD's danger meter.
+///
+/// 2026-12-24: the gap also follows the rider's speed. Braking lets the giant gain (about four seconds of full braking
+/// from the cruising distance to being caught, so a short brake is safe), boosting pulls away from it, a little past the
+/// cruising distance but never out of the picture. At a few places the giant charges (<see cref="Surge"/>); it stops
+/// short of catching by itself. When it does reach the bike it takes hold of it first, and the crash follows.
 /// </summary>
 public class PursuerController : MonoBehaviour
 {
@@ -27,6 +32,18 @@ public class PursuerController : MonoBehaviour
     [SerializeField, Range(0f, 3f)] private float recoverRate = 0.45f;
     [SerializeField, Range(0f, 10f)] private float hitPenalty = 2.1f;
     [SerializeField, Range(0f, 10f)] private float fallPenalty = 3.2f;
+
+    [Header("Speed changes the gap")]
+    [Tooltip("Gap lost per second at full braking.")]
+    [SerializeField, Range(0f, 5f)] private float brakeLoss = 1.4f;
+    [Tooltip("Gap won per second while boosting.")]
+    [SerializeField, Range(0f, 5f)] private float boostGain = 1.25f;
+    [Tooltip("Furthest it can fall behind (further back it would leave the camera's view).")]
+    [SerializeField, Range(5f, 15f)] private float maxDistance = 9f;
+    [Tooltip("While Forgiving (the lessons), it never comes closer than this.")]
+    [SerializeField, Range(2.5f, 8f)] private float forgivingDistance = 4f;
+    [Tooltip("Seconds it holds the bike before the crash.")]
+    [SerializeField, Range(0f, 3f)] private float catchHold = 1.1f;
 
     [Header("Weave")]
     [Tooltip("How far to the side of the bike's line it runs (it alternates sides).")]
@@ -49,8 +66,26 @@ public class PursuerController : MonoBehaviour
     public float Proximity => Mathf.Clamp01(1f - (Distance - catchDistance) / Mathf.Max(0.1f, cruiseDistance - catchDistance));
     public bool Active { get; set; }
     public bool HasCaught { get; private set; }
+    /// <summary>The lessons at the start: the giant threatens but can't catch the rider yet.</summary>
+    public bool Forgiving { get; set; }
+    public bool Surging => surgeLeft > 0f;
 
+    /// <summary>Raised when the giant takes hold of the bike (the crash follows after a moment).</summary>
     public event Action CaughtBike;
+
+    private float surgeLeft, surgeTo, surgeRate;
+    private float holdLeft;
+
+    /// <summary>The giant charges to <paramref name="metres"/> behind the bike within <paramref name="seconds"/>. Ignored if it is closer already.</summary>
+    public bool Surge(float metres, float seconds)
+    {
+        if (!Active || HasCaught || Distance <= metres) return false;
+        surgeTo = Mathf.Max(catchDistance + 0.5f, metres);
+        surgeLeft = seconds;
+        surgeRate = (Distance - surgeTo) / Mathf.Max(0.1f, seconds);
+        roar.Play(audioSource);
+        return true;
+    }
 
     private float x, xVel;
     private float lastCycle;
@@ -129,11 +164,24 @@ public class PursuerController : MonoBehaviour
 
         if (Active && !HasCaught && bike.CurrentMode == BikeController.Mode.Riding)
         {
-            Distance = Mathf.MoveTowards(Distance, cruiseDistance, recoverRate * dt);
+            if (bike.Boosting)
+            {
+                surgeLeft = 0f; // outrun
+                Distance = Mathf.Max(Distance, Mathf.Min(maxDistance, Distance + boostGain * dt));
+            }
+            else if (bike.Braking) Distance -= brakeLoss * bike.BrakeAmount * dt;
+            else if (surgeLeft > 0f)
+            {
+                surgeLeft -= dt;
+                Distance = Mathf.MoveTowards(Distance, surgeTo, surgeRate * dt);
+            }
+            else Distance = Mathf.MoveTowards(Distance, cruiseDistance, recoverRate * dt);
+            if (Forgiving) Distance = Mathf.Max(Distance, forgivingDistance);
             if (Distance <= catchDistance) Catch();
         }
         else if (HasCaught || bike.CurrentMode == BikeController.Mode.Crashed)
         {
+            if (holdLeft > 0f && (holdLeft -= dt) <= 0f) bike.Caught(gameObject);
             Distance = Mathf.MoveTowards(Distance, 1.6f, 6f * dt); // closes on the wreck
         }
 
@@ -173,7 +221,8 @@ public class PursuerController : MonoBehaviour
         if (animator != null) { animator.speed = 1f; animator.CrossFadeInFixedTime(grabState, 0.08f); }
         if (audioSource != null && grabSound != null) audioSource.PlayOneShot(grabSound);
         if (chaseCamera != null) chaseCamera.Shake(0.35f, 0.6f);
-        bike.Caught(gameObject);
+        bike.Seize();
         CaughtBike?.Invoke();
+        holdLeft = Mathf.Max(0.01f, catchHold);
     }
 }

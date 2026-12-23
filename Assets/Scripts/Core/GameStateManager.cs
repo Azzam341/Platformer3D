@@ -47,6 +47,9 @@ public class GameStateManager : MonoBehaviour
     [Tooltip("Optional line under the title. Empty = hidden.")]
     [SerializeField, TextArea(1, 3)] private string victorySubtitle = "";
 
+    [Tooltip("The demo ends here: the results screen becomes a thank-you with Main Menu and Quit Game only.")]
+    [SerializeField] private bool demoEnd;
+
     [Header("Focus")]
     [Tooltip("Pause when the game window loses focus or the app goes to the background. " +
              "Builds only: never in the Editor, where clicking the Inspector would pause the game.")]
@@ -63,6 +66,7 @@ public class GameStateManager : MonoBehaviour
     public PlayerLives Lives => lives;
     public string VictoryTitle => victoryTitle;
     public string VictorySubtitle => victorySubtitle;
+    public bool DemoEnd => demoEnd;
     /// <summary>True while an ending cinematic runs (gameplay input off, no pausing).</summary>
     public bool InCinematic { get; private set; }
 

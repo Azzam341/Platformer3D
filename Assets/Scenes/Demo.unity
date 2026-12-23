@@ -5089,7 +5089,7 @@ MonoBehaviour:
   attacks:
   - name: Punch
     clip: {fileID: 7400000, guid: 595f7cb23fd068141b0b548ddab38f84, type: 2}
-    playbackSpeed: 1.2
+    playbackSpeed: 1.5
     startOffset: 0.22
     damage: 10
     hitStart: 0.42
@@ -5102,7 +5102,7 @@ MonoBehaviour:
     knockbackVertical: 0
   - name: Uppercut
     clip: {fileID: 7400000, guid: abe2545bb2da3714baa2e07d60f9c382, type: 2}
-    playbackSpeed: 1.1
+    playbackSpeed: 1.5
     startOffset: 0.18
     damage: 12
     hitStart: 0.3
@@ -5110,26 +5110,27 @@ MonoBehaviour:
     hitCenter: {x: 0, y: 0.9, z: 0.85}
     hitRadius: 1
     chainPoint: 0.62
-    chainCancelPoint: 0
+    chainCancelPoint: 0.48
     knockbackHorizontal: 7
     knockbackVertical: 2.5
   - name: Kick
     clip: {fileID: 7400000, guid: 5b6d3d8cbb2763642a93153683772d30, type: 2}
-    playbackSpeed: 1.25
-    startOffset: 0
+    playbackSpeed: 1.7
+    startOffset: 0.12
     damage: 20
     hitStart: 0.3
     hitEnd: 0.48
     hitCenter: {x: 0, y: 0.7, z: 0.9}
     hitRadius: 0.95
-    chainPoint: 0.72
+    chainPoint: 0.6
     chainCancelPoint: 0
     knockbackHorizontal: 12
     knockbackVertical: 6
-  restartCooldown: 0.35
-  comboInputWindow: 0.119
+  restartCooldown: 0.1
+  pressMemory: 0.7
+  maxQueuedPresses: 2
   comboLateGrace: 0.285
-  inputSpamCooldown: 0.127
+  inputSpamCooldown: 0.04
   moveSpeedMultiplier: 0.25
   lockRotationWhileAttacking: 1
   requireGrounded: 1
@@ -5139,7 +5140,7 @@ MonoBehaviour:
   drawGizmos: 1
   phase: 0
   currentAttack: -1
-  inputBuffered: 0
+  queuedPresses: 0
 --- !u!114 &1374117294
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5860,6 +5861,8 @@ MonoBehaviour:
   aimCamera: {fileID: 0}
   cameraRig: {fileID: 330585548}
   maxAimDistance: 150
+  minSceneryAim: 4
+  minTargetAim: 1
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -5873,9 +5876,9 @@ MonoBehaviour:
   - 0.4
   maxAimTurn: 80
   faceTurnSpeed: 720
-  fireInterval: 0.16
+  fireInterval: 0.28
   minReadyWeight: 0.6
-  heatPerShot: 0.085
+  heatPerShot: 0.12
   coolDelay: 0.35
   coolRate: 0.55
   overheatCoolRate: 0.5
@@ -5895,13 +5898,15 @@ MonoBehaviour:
     flashSize: 0.35
     flashLifetime: 0.08
   useAmmo: 0
-  maxAmmo: 60
-  startAmmo: 40
-  respawnAmmo: 30
+  maxAmmo: 25
+  startAmmo: 15
+  respawnAmmo: 12
+  reserveCells: 3
+  reserveSeconds: 4
   boltPrefab: {fileID: 8935032063889235227, guid: adb2c14eb533bc3479c853d0b2667216, type: 3}
   boltSpeed: 75
   boltLifetime: 1.6
-  damage: 12
+  damage: 30
   knockback: 2.5
   poolSize: 24
   poolMax: 64

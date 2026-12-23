@@ -327,6 +327,7 @@ public static class SciFiFacilityBuilder
         report.AppendLine($"  room 7: P1 (-6,1.0,242.5), P2 (0,2.0,245), P3 (6,3.0,248.5) rising in 2 m gaps; island top y {IslandHeight} (z 252..264) with a block (-3,{IslandHeight + 1.2f},257); island -> exit ledge: 6 m gap, {IslandHeight} m drop (hover)");
         Platform(room8, "R8_Platform_W", new Vector3(-13f, 1.2f, 297f));
         Platform(room8, "R8_Platform_E", new Vector3(13f, 1.2f, 303f));
+        report.Append(LabFixes.SolidPipes());
         report.Append(LabFixes.SolidPlatforms()); // no walkers underneath the ones that stand on a floor
 
         // ---- Laboratory dressing: supports, ceiling trusses and light fixtures, wall lamps, pipes, equipment ----
@@ -832,6 +833,18 @@ public static class SciFiFacilityBuilder
             mc.sharedMesh = mf.sharedMesh;
             mc.convex = true;
         }
+    }
+
+    /// <summary>Swaps the floor number of a room (LabFixes.ShortenLab renumbers the rooms that are left).</summary>
+    public static string ReplaceZoneNumber(Transform room, int from, int to)
+    {
+        var old = room.Find("Marking_Num_" + from);
+        if (old == null) return $"    CHECK: {room.name}/Marking_Num_{from} not found";
+        Vector3 position = old.position;
+        Quaternion rotation = old.rotation;
+        Object.DestroyImmediate(old.gameObject);
+        Decal(room, "Num_" + to, position, rotation, 0.22f);
+        return $"    floor number {from} -> {to}";
     }
 
     private static void Decal(Transform parent, string symbol, Vector3 position, Quaternion rotation, float scale, string name = null)

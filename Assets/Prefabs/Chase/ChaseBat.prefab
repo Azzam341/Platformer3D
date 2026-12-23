@@ -36,6 +36,10 @@ PrefabInstance:
       propertyPath: currentHealth
       value: 20
       objectReference: {fileID: 0}
+    - target: {fileID: 5900221802460018517, guid: fb28dbb75ce2013489147129c0b0cfc5, type: 3}
+      propertyPath: iFrameDuration
+      value: 0.1
+      objectReference: {fileID: 0}
     - target: {fileID: 6810795839971186570, guid: fb28dbb75ce2013489147129c0b0cfc5, type: 3}
       propertyPath: m_Name
       value: ChaseBat

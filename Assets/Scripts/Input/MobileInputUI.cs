@@ -20,6 +20,15 @@ public class MobileInputUI : MonoBehaviour
     [Tooltip("Optional: switches between Punch and Gun mode (PlayerWeaponMode).")]
     [SerializeField] private MobileButton weaponButton;
 
+    [Header("Motorcycle (hold buttons; only in the chase)")]
+    [SerializeField] private MobileButton boostButton;
+    [SerializeField] private MobileButton brakeButton;
+    [SerializeField] private MobileButton wheelieButton;
+
+    public bool BoostHeld => boostButton != null && boostButton.IsHeld;
+    public bool BrakeHeld => brakeButton != null && brakeButton.IsHeld;
+    public bool WheelieHeld => wheelieButton != null && wheelieButton.IsHeld;
+
     [Header("Sprint")]
     [Tooltip("Hold: sprint while the button is held. Toggle: tap to switch sprint on/off " +
              "(useful when the same thumb also drives the joystick). Replaced at runtime by the player's " +

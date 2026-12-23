@@ -167,6 +167,7 @@ public static class GameFlowBuilder
             ("Move", "W A S D / Arrows"), ("Camera", "Mouse"), ("Jump", "Space"),
             ("Hover", "Hold Space mid-jump"), ("Sprint", "Left Shift"),
             ("Attack", "Left Mouse / J"), ("Pause", "Esc"),
+            ("Bike boost", "Hold Left Shift"), ("Bike brake", "Hold Left Ctrl"), ("Wheelie", "S / Down"),
         });
         MakeControlsColumn(columns.transform, "Gamepad", "GAMEPAD", new[]
         {
@@ -174,12 +175,14 @@ public static class GameFlowBuilder
             ("Hover", "Hold A mid-jump"), ("Sprint", "Left stick click / LT"),
             ("Attack", "X / RT / RB"), ("Switch weapon", "Y / LB"), ("Reset camera", "Right stick click"),
             ("Pause", "Start / Select"), ("Back", "B (in menus)"),
+            ("Bike boost", "Hold LB"), ("Bike brake", "Hold LT"), ("Wheelie", "Left stick back"),
         });
         MakeControlsColumn(columns.transform, "Touch", "TOUCH", new[]
         {
             ("Move", "Left joystick"), ("Camera", "Drag on the right side"), ("Jump", "Jump button"),
             ("Hover", "Hold Jump mid-jump"), ("Sprint", "Sprint button"),
             ("Attack", "Attack button"), ("Pause", "II button (top left)"),
+            ("Bike boost", "Hold BOOST button"), ("Bike brake", "Hold BRAKE button"), ("Wheelie", "WHEELIE button"),
         });
         var controlsBack = MakeButton(MakeCenteredRow(controlsWindow, "BackRow").transform, "BackButton", "Back", 84f, 420f);
         SetRef(controlsPanel, "firstSelected", controlsBack);

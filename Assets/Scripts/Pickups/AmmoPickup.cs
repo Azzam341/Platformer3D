@@ -7,7 +7,7 @@ using UnityEngine;
 public class AmmoPickup : Pickup
 {
     [Header("Energy cells")]
-    [SerializeField, Range(1, 99)] private int cells = 10;
+    [SerializeField, Range(1, 99)] private int cells = 6;
 
     public int Cells { get => cells; set => cells = Mathf.Max(1, value); }
 

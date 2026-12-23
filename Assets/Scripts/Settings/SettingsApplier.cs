@@ -260,6 +260,7 @@ public class SettingsApplier : MonoBehaviour
         mixer.SetFloat("AmbienceVolume", ToDb(d.ambienceVolume));
         mixer.SetFloat("StoryVolume", ToDb(d.storyVolume));
         mixer.SetFloat("InterfaceVolume", ToDb(d.interfaceVolume));
+        mixer.SetFloat("MusicVolume", ToDb(d.musicVolume));
     }
 
     private static float ToDb(float v) => v <= 0.0001f ? -80f : Mathf.Log10(Mathf.Clamp01(v)) * 20f;

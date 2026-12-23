@@ -70,6 +70,7 @@ Status labels: Planned · In Progress · Implemented – Awaiting User Testing �
 | LAB-PLATFORMS | — | Lab: raised platforms in rooms 5, 7 and 8 are solid blocks (walkers went underneath); 5 more health kits, 13 in total | Implemented – Awaiting User Testing | DEV-098, UI-143 |
 | CONTROLLER-PROFILE | — | GameSir Nova Lite over Bluetooth is a full gamepad (all buttons, sticks, D-pad, triggers); RT also attacks | Implemented – Awaiting User Testing | DEV-099, UI-144 |
 | CONTROLLER-ALL | — | Every gamepad button used; generic HID / SDL controllers become gamepads (SDL mapping database); version 0.4.0 | Implemented – Awaiting User Testing | DEV-100, UI-145 |
+| BIG-BRIEF-1 | — | Lab cut to 6 rooms, combat and ammo, falls, music, forest fixes, bike boost / brake / wheelie, planned chase, demo ending, PC build; version 0.5.0 | Implemented – Awaiting User Testing | DEV-101, UI-146 |
 | P5-PROGRESS | 5 | Pickups, checkpoints, save system, progression | Planned | |
 | P6-PRESENT | 6 | HUD, tutorial, audio system, VFX, accessibility | Planned | |
 | P7-PLATFORM | 7 | PC / Android / WebGL pass, final static inspection | Planned | |

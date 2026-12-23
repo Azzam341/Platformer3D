@@ -30,7 +30,7 @@ public class GunStatusDisplay : MonoBehaviour
     [SerializeField] private Color textColor = new Color(0.9f, 0.96f, 1f, 0.95f);
     [SerializeField] private Color lowColor = new Color(1f, 0.55f, 0.3f, 1f);
     [Tooltip("At or below this many cells the count turns orange.")]
-    [SerializeField, Range(0, 30)] private int lowAmmo = 8;
+    [SerializeField, Range(0, 30)] private int lowAmmo = 5;
     [SerializeField, Range(1f, 30f)] private float fadeSpeed = 10f;
 
     private CanvasGroup group;
@@ -146,7 +146,7 @@ public class GunStatusDisplay : MonoBehaviour
             if (gun.IsOverheated) label.text = "OVERHEATED";
             else if (!gun.UsesAmmo) label.text = "";
             else if (ammo <= 0) label.text = "NO CELLS";
-            else label.text = $"<size=70%>CELLS</size>  {ammo}";
+            else label.text = $"<size=70%>CELLS</size>  {ammo}<size=70%> / {gun.MaxAmmo}</size>";
         }
         Color tc = gun.IsOverheated || (gun.UsesAmmo && ammo <= 0) ? hotColor : gun.UsesAmmo && ammo <= lowAmmo ? lowColor : textColor;
         if (gun.IsOverheated) tc.a *= 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 8f));

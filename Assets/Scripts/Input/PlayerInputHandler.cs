@@ -95,6 +95,16 @@ public class PlayerInputHandler : MonoBehaviour
     public bool SwitchModePressed { get; private set; }
     /// <summary>True only on the frame the camera should go back behind the player (right stick click).</summary>
     public bool RecenterCameraPressed { get; private set; }
+    // ---- Motorcycle (always hold, never toggle; on foot nothing reads them) ----
+    /// <summary>Boost held: Left / Right Shift, gamepad LB (or left stick click), the touch BOOST button.</summary>
+    public bool BoostHeld { get; private set; }
+    /// <summary>Brake held: Left / Right Ctrl, gamepad LT or B, the touch BRAKE button.</summary>
+    public bool BrakeHeld { get; private set; }
+    /// <summary>Wheelie held: S / Down, the left stick (or D-pad) pulled back, the touch WHEELIE button.</summary>
+    public bool WheelieHeld { get; private set; }
+    /// <summary>Steering -1..1 on its own axis: holding back for a wheelie never weakens it.</summary>
+    public float SteerInput { get; private set; }
+
     /// <summary>
     /// True only on the frame a pause input went down: Escape (also the Android back button), gamepad Start,
     /// joystick Start or the touch pause button. Read every frame, even while dead or paused.
@@ -123,6 +133,7 @@ public class PlayerInputHandler : MonoBehaviour
     private InputAction switchModeAction;      // gamepad
     private InputAction switchModeMouseAction; // only counts while the cursor is locked (PC)
     private InputAction recenterCameraAction; // gamepad / joystick
+    private InputAction boostAction, brakeAction, wheelieKeyAction, steerKeyAction;
     private InputAction pauseAction;
     private InputAction menuBackAction;
     private InputAction relockCursorAction;
@@ -132,6 +143,7 @@ public class PlayerInputHandler : MonoBehaviour
     private bool inputEnabled = true;
     private bool paused;
     private bool suppressJumpUntilReleased;
+    private bool stickWheelie;
     private bool sprintToggledOn;      // keyboard / controller toggle mode
     private bool sprintToggleMoved;    // moved since it was switched on (so standing still to switch it on is fine)
     private float sprintToggleStillTime;
@@ -249,6 +261,23 @@ public class PlayerInputHandler : MonoBehaviour
         recenterCameraAction.AddBinding("<Joystick>/button15");
         switchModeMouseAction = new InputAction("SwitchModeMouse", InputActionType.Button, "<Mouse>/rightButton");
 
+        boostAction = new InputAction("Boost", InputActionType.Button, "<Keyboard>/leftShift");
+        boostAction.AddBinding("<Keyboard>/rightShift");
+        boostAction.AddBinding("<Gamepad>/leftShoulder");
+        boostAction.AddBinding("<Gamepad>/leftStickPress");
+        boostAction.AddBinding("<Joystick>/button7");
+        brakeAction = new InputAction("Brake", InputActionType.Button, "<Keyboard>/leftCtrl");
+        brakeAction.AddBinding("<Keyboard>/rightCtrl");
+        brakeAction.AddBinding("<Gamepad>/leftTrigger");
+        brakeAction.AddBinding("<Gamepad>/buttonEast");
+        brakeAction.AddBinding("<Joystick>/button9");
+        brakeAction.AddBinding("<Joystick>/button2");
+        wheelieKeyAction = new InputAction("WheelieKey", InputActionType.Button, "<Keyboard>/s");
+        wheelieKeyAction.AddBinding("<Keyboard>/downArrow");
+        steerKeyAction = new InputAction("SteerKey", InputActionType.Value, expectedControlType: "Axis");
+        steerKeyAction.AddCompositeBinding("1DAxis").With("Negative", "<Keyboard>/a").With("Positive", "<Keyboard>/d");
+        steerKeyAction.AddCompositeBinding("1DAxis").With("Negative", "<Keyboard>/leftArrow").With("Positive", "<Keyboard>/rightArrow");
+
         // Escape also covers the Android back button (it arrives as <Keyboard>/escape).
         pauseAction = new InputAction("Pause", InputActionType.Button, "<Keyboard>/escape");
         pauseAction.AddBinding("<Gamepad>/start");
@@ -259,8 +288,21 @@ public class PlayerInputHandler : MonoBehaviour
         relockCursorAction = new InputAction("RelockCursor", InputActionType.Button, "<Mouse>/leftButton");
     }
 
+    /// <summary>A controller connected to a phone switches the on-screen prompts to its buttons straight away (and back).</summary>
+    private void OnDeviceChange(InputDevice device, InputDeviceChange change)
+    {
+        if (!MobileControlsActive || !(device is Gamepad)) return;
+        bool connected = change == InputDeviceChange.Added || change == InputDeviceChange.Reconnected;
+        bool gone = change == InputDeviceChange.Removed || change == InputDeviceChange.Disconnected;
+        InputScheme scheme = connected ? InputScheme.Gamepad : gone && ActiveScheme == InputScheme.Gamepad ? InputScheme.Touch : ActiveScheme;
+        if (scheme == ActiveScheme) return;
+        ActiveScheme = scheme;
+        SchemeChanged?.Invoke(scheme);
+    }
+
     private void OnEnable()
     {
+        InputSystem.onDeviceChange += OnDeviceChange;
         moveAction.Enable();
         mouseLookAction.Enable();
         stickLookAction.Enable();
@@ -272,6 +314,10 @@ public class PlayerInputHandler : MonoBehaviour
         switchModeAction.Enable();
         switchModeMouseAction.Enable();
         recenterCameraAction.Enable();
+        boostAction.Enable();
+        brakeAction.Enable();
+        wheelieKeyAction.Enable();
+        steerKeyAction.Enable();
         pauseAction.Enable();
         menuBackAction.Enable();
         relockCursorAction.Enable();
@@ -280,6 +326,7 @@ public class PlayerInputHandler : MonoBehaviour
 
     private void OnDisable()
     {
+        InputSystem.onDeviceChange -= OnDeviceChange;
         moveAction.Disable();
         mouseLookAction.Disable();
         stickLookAction.Disable();
@@ -291,6 +338,10 @@ public class PlayerInputHandler : MonoBehaviour
         switchModeAction.Disable();
         switchModeMouseAction.Disable();
         recenterCameraAction.Disable();
+        boostAction.Disable();
+        brakeAction.Disable();
+        wheelieKeyAction.Disable();
+        steerKeyAction.Disable();
         pauseAction.Disable();
         menuBackAction.Disable();
         relockCursorAction.Disable();
@@ -311,6 +362,10 @@ public class PlayerInputHandler : MonoBehaviour
         switchModeAction?.Dispose();
         switchModeMouseAction?.Dispose();
         recenterCameraAction?.Dispose();
+        boostAction?.Dispose();
+        brakeAction?.Dispose();
+        wheelieKeyAction?.Dispose();
+        steerKeyAction?.Dispose();
         pauseAction?.Dispose();
         menuBackAction?.Dispose();
         relockCursorAction?.Dispose();
@@ -433,6 +488,17 @@ public class PlayerInputHandler : MonoBehaviour
         SwitchModePressed = switchMode;
         RecenterCameraPressed = recenterCameraAction.WasPressedThisFrame();
 
+        // ---- Motorcycle ----
+        BoostHeld = boostAction.IsPressed() || (useMobile && mobileInputUI.BoostHeld);
+        BrakeHeld = brakeAction.IsPressed() || (useMobile && mobileInputUI.BrakeHeld);
+        // A stick counts as pulled back only when it clearly is: steering hard with a drooping thumb is no wheelie.
+        float back = -move.y;
+        stickWheelie = stickWheelie ? back > 0.4f : back > 0.6f && back > Mathf.Abs(move.x) * 1.1f;
+        if (useMobile && mobileInputUI.MoveInput.sqrMagnitude > 0.01f) stickWheelie = false; // touch has its own button
+        WheelieHeld = wheelieKeyAction.IsPressed() || stickWheelie || (useMobile && mobileInputUI.WheelieHeld);
+        float steerKeys = steerKeyAction.ReadValue<float>();
+        SteerInput = Mathf.Abs(steerKeys) > Mathf.Abs(MoveInput.x) ? steerKeys : MoveInput.x;
+
         UpdateScheme(useMobile, move, cursorWasLocked);
     }
 
@@ -442,12 +508,14 @@ public class PlayerInputHandler : MonoBehaviour
         InputScheme scheme = ActiveScheme;
         InputControl control = moveAction.activeControl ?? jumpAction.activeControl ?? attackAction.activeControl
                                ?? sprintKeyAction.activeControl ?? sprintPadAction.activeControl
-                               ?? stickLookAction.activeControl ?? switchModeAction.activeControl;
+                               ?? stickLookAction.activeControl ?? switchModeAction.activeControl
+                               ?? boostAction.activeControl ?? brakeAction.activeControl;
         if (control != null)
             scheme = control.device is Gamepad || control.device is Joystick ? InputScheme.Gamepad : InputScheme.KeyboardMouse;
         else if (!useMobile && cursorLocked && mouseLookAction.ReadValue<Vector2>().sqrMagnitude > 0.01f)
             scheme = InputScheme.KeyboardMouse;
-        else if (useMobile && (mobileInputUI.MoveInput.sqrMagnitude > 0.01f || JumpHeld || AttackPressed || SprintHeld))
+        else if (useMobile && (mobileInputUI.MoveInput.sqrMagnitude > 0.01f || JumpHeld || AttackPressed || SprintHeld
+                               || mobileInputUI.BoostHeld || mobileInputUI.BrakeHeld || mobileInputUI.WheelieHeld))
             scheme = InputScheme.Touch;
 
         if (scheme == ActiveScheme) return;
@@ -472,7 +540,8 @@ public class PlayerInputHandler : MonoBehaviour
             mobileInputUI.SetVisible(MobileControlsActive);
         if (MobileControlsActive && ActiveScheme == InputScheme.KeyboardMouse)
         {
-            ActiveScheme = InputScheme.Touch; // default on mobile until a gamepad or keyboard is used
+            // Phones start with touch prompts, or controller prompts if one is already connected.
+            ActiveScheme = Gamepad.current != null ? InputScheme.Gamepad : InputScheme.Touch;
             SchemeChanged?.Invoke(ActiveScheme);
         }
 
@@ -507,6 +576,8 @@ public class PlayerInputHandler : MonoBehaviour
         MoveInput = Vector2.zero;
         CameraInput = Vector2.zero;
         JumpPressed = JumpHeld = JumpReleased = SprintHeld = AttackPressed = AttackHeld = SwitchModePressed = RecenterCameraPressed = false;
+        BoostHeld = BrakeHeld = WheelieHeld = stickWheelie = false;
+        SteerInput = 0f;
         // A toggled sprint ends with death, menus and focus loss, like the touch toggle.
         sprintToggledOn = sprintToggleMoved = false;
         sprintToggleStillTime = 0f;

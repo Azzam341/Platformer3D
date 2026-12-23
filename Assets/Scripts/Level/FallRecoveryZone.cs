@@ -22,7 +22,14 @@ public class FallRecoveryZone : MonoBehaviour
     [Tooltip("Kill enemies that fall into this zone.")]
     [SerializeField] private bool killEnemies = true;
 
+    // One fall is charged and recovered once, even where two zones overlap or several physics steps see the same entry.
+    private const float SameFallSeconds = 0.25f;
+    private static float lastRecovery = float.NegativeInfinity;
+
     private CheckpointManager checkpoints;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => lastRecovery = float.NegativeInfinity;
 
     private void Awake()
     {
@@ -49,18 +56,20 @@ public class FallRecoveryZone : MonoBehaviour
             return;
         }
         if (killEnemies && other.GetComponentInParent<EnemyHealth>() is EnemyHealth enemy && !enemy.IsDead)
-            enemy.TakeDamage(new DamageInfo(enemy.CurrentHealth, gameObject, other.transform.position));
+            enemy.TakeDamage(DamageInfo.FromEnvironment(enemy.CurrentHealth, gameObject, other.transform.position));
     }
 
     private void RecoverPlayer(PlayerController player)
     {
         if (respawnPoint == null || player.IsDead) return;
+        if (Time.time - lastRecovery < SameFallSeconds) return;
+        lastRecovery = Time.time;
 
         float total = fallDamage + (player.Health != null ? player.Health.MaxHealth * fallDamagePercent / 100f : 0f);
         if (total > 0f && player.Health != null && !player.Health.IsDead)
         {
             float damage = Mathf.Min(total, player.Health.CurrentHealth - 1f);
-            if (damage > 0f) player.Health.TakeDamage(new DamageInfo(damage, gameObject, player.transform.position));
+            if (damage > 0f) player.Health.TakeDamage(DamageInfo.FromEnvironment(damage, gameObject, player.transform.position));
         }
 
         Transform target = checkpoints != null && checkpoints.Current != null ? checkpoints.Current.SpawnPoint : respawnPoint;
@@ -71,6 +80,11 @@ public class FallRecoveryZone : MonoBehaviour
         if (cc != null) cc.enabled = false;
         player.transform.SetPositionAndRotation(target.position, Quaternion.Euler(0f, target.eulerAngles.y, 0f));
         if (cc != null) cc.enabled = wasEnabled;
+        // Nothing of the fall carries on: leftover knockback could push the player straight back in.
+        if (player.Combo != null) player.Combo.CancelCombo();
+        if (player.Knockback != null) player.Knockback.Clear();
+        if (player.Hover != null) player.Hover.ForceStop();
+        player.Jump.ResetVertical();
         player.Movement.ResetVelocity();
     }
 

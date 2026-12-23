@@ -58,9 +58,9 @@ public class ComboAttack
 ///
 /// Timers:
 ///  • Restart cooldown — after a combo ends (finished or dropped), wait this long before a new one.
-///  • Combo continuation window — a press up to this many seconds before the current attack's chain
-///    point is buffered and fires exactly at the chain point (or immediately during the late grace).
-///    Earlier presses are ignored, so the next attack can never start early or skip one.
+///  • Press memory — every press is remembered (a short queue) and each starts exactly one attack: the next one at
+///    the current attack's chain point, or a new combo once the restart cooldown is over. A press is forgotten after
+///    a moment, so nothing keeps swinging after the player stopped; attacks never start early or skip one.
 ///  • Spam prevention — presses closer than this to the last accepted press are ignored.
 ///
 /// Animator contract (PlayerAnimator.controller): Trigger "Attack", Int "ComboStep" (1..N, 0 = none),
@@ -75,14 +75,15 @@ public class PlayerMeleeCombo : MonoBehaviour
 
     [Header("Timers")]
     [Tooltip("Seconds after a combo ends before a new combo can start.")]
-    [SerializeField, Range(0f, 3f)] private float restartCooldown = 0.35f;
-    [Tooltip("Seconds before the current attack's chain point during which an attack press is buffered. " +
-             "Presses earlier than this are ignored.")]
-    [SerializeField, Range(0.05f, 1.5f)] private float comboInputWindow = 0.45f;
+    [SerializeField, Range(0f, 3f)] private float restartCooldown = 0.1f;
+    [Tooltip("Seconds an attack press is remembered while another attack (or the restart cooldown) is still running.")]
+    [SerializeField, Range(0.05f, 1.5f)] private float pressMemory = 0.7f;
+    [Tooltip("How many presses are remembered at most. Each one starts one attack.")]
+    [SerializeField, Range(1, 3)] private int maxQueuedPresses = 2;
     [Tooltip("Seconds after the chain point during which a (late) press still continues the combo.")]
     [SerializeField, Range(0f, 0.6f)] private float comboLateGrace = 0.15f;
     [Tooltip("Minimum seconds between accepted attack presses (anti-mash). Ignored presses don't reset it.")]
-    [SerializeField, Range(0f, 1f)] private float inputSpamCooldown = 0.15f;
+    [SerializeField, Range(0f, 1f)] private float inputSpamCooldown = 0.04f;
 
     [Header("Movement while attacking")]
     [Tooltip("Move-input scale while an attack is playing (0 = rooted, 1 = full speed).")]
@@ -99,13 +100,13 @@ public class PlayerMeleeCombo : MonoBehaviour
     [Header("Debug (read-only)")]
     [SerializeField, ReadOnly] private Phase phase = Phase.Ready;
     [SerializeField, ReadOnly] private int currentAttack = -1;
-    [SerializeField, ReadOnly] private bool inputBuffered;
+    [SerializeField, ReadOnly] private int queuedPresses;
 
     public Phase CurrentPhase => phase;
     public int CurrentAttackIndex => currentAttack;
     public int AttackCount => attacks.Length;
     public bool IsAttacking => phase == Phase.Attacking;
-    public bool InputBuffered => inputBuffered;
+    public bool InputBuffered => queuedPresses > 0;
     /// <summary>Normalized time (0..1) of the current attack clip; -1 when not attacking.</summary>
     public float AttackNormalizedTime => IsAttacking ? attackTime / attacks[currentAttack].Duration : -1f;
     public float MoveSpeedMultiplier => IsAttacking ? moveSpeedMultiplier : 1f;
@@ -142,6 +143,7 @@ public class PlayerMeleeCombo : MonoBehaviour
     private float timeSinceChain;
     private float lastAcceptedPress = float.NegativeInfinity;
     private float cooldownUntil;
+    private readonly Queue<float> presses = new Queue<float>(3); // times of the remembered presses, oldest first
 
     private void Awake()
     {
@@ -165,53 +167,35 @@ public class PlayerMeleeCombo : MonoBehaviour
         if (IsAttacking && !allowed) EndCombo(false); // knocked back, died or left the ground
         if (phase == Phase.Cooldown && Time.time >= cooldownUntil) phase = Phase.Ready;
 
-        if (attackPressed && allowed) HandlePress();
+        while (presses.Count > 0 && Time.time - presses.Peek() > pressMemory) presses.Dequeue();
+        if (attackPressed && allowed) RememberPress();
+        if (phase == Phase.Ready && allowed && TakePress()) StartAttack(0);
         if (IsAttacking) TickAttack(deltaTime);
+        queuedPresses = presses.Count;
     }
 
     /// <summary>Drops any attack in progress (respawn).</summary>
     public void CancelCombo()
     {
+        presses.Clear();
         if (IsAttacking) EndCombo(false);
     }
 
-    private void HandlePress()
+    private void RememberPress()
     {
-        float now = Time.time;
-        if (now - lastAcceptedPress < inputSpamCooldown) return; // mashing
-
-        switch (phase)
-        {
-            case Phase.Ready:
-                Accept(now);
-                StartAttack(0);
-                break;
-
-            case Phase.Attacking:
-                if (inputBuffered || currentAttack >= attacks.Length - 1) return; // already queued / final hit
-                if (chainReached)
-                {
-                    // Late press inside the grace period: continue straight away.
-                    Accept(now);
-                    StartAttack(currentAttack + 1);
-                    return;
-                }
-                ComboAttack a = attacks[currentAttack];
-                // The input window is measured to the point where the next attack would actually start.
-                float secondsToChain = a.EffectiveChainPoint * a.Duration - attackTime;
-                if (secondsToChain <= comboInputWindow)
-                {
-                    Accept(now);
-                    inputBuffered = true; // fires at the chain point, never earlier
-                }
-                break; // too early: ignored
-
-            case Phase.Cooldown:
-                break; // restart cooldown still running
-        }
+        if (Time.time - lastAcceptedPress < inputSpamCooldown) return; // a bouncing button, not a second press
+        if (presses.Count >= maxQueuedPresses) return;
+        lastAcceptedPress = Time.time;
+        presses.Enqueue(Time.time);
     }
 
-    private void Accept(float now) => lastAcceptedPress = now;
+    /// <summary>Uses up the oldest remembered press. False if there is none.</summary>
+    private bool TakePress()
+    {
+        if (presses.Count == 0) return false;
+        presses.Dequeue();
+        return true;
+    }
 
     private void TickAttack(float deltaTime)
     {
@@ -221,8 +205,10 @@ public class PlayerMeleeCombo : MonoBehaviour
 
         if (InHitWindow(a, n)) DetectHits(a);
 
-        // Early chain: a buffered follow-up starts as soon as the effective chain point (>= hit end) is reached.
-        if (!chainReached && inputBuffered && currentAttack < attacks.Length - 1 && n >= a.EffectiveChainPoint)
+        // A remembered press starts the follow-up as soon as the effective chain point (>= hit end) is reached, and
+        // still does during the late grace.
+        bool hasNext = currentAttack < attacks.Length - 1;
+        if (hasNext && n >= a.EffectiveChainPoint && TakePress())
         {
             StartAttack(currentAttack + 1);
             return;
@@ -232,9 +218,7 @@ public class PlayerMeleeCombo : MonoBehaviour
         {
             chainReached = true;
             timeSinceChain = 0f;
-            bool hasNext = currentAttack < attacks.Length - 1;
-            if (inputBuffered && hasNext) { StartAttack(currentAttack + 1); return; }
-            if (!hasNext) { EndCombo(true); return; }
+            if (!hasNext) { EndCombo(true); return; } // presses made during the last attack start the next combo
         }
 
         if (chainReached)
@@ -251,7 +235,6 @@ public class PlayerMeleeCombo : MonoBehaviour
         currentAttack = index;
         attackTime = a.startOffset * a.Duration; // skip the wind-up; timing stays in clip-normalized terms
         chainReached = false;
-        inputBuffered = false;
         hitThisSwing.Clear();
 
         if (animator != null)
@@ -268,7 +251,7 @@ public class PlayerMeleeCombo : MonoBehaviour
         phase = restartCooldown > 0f ? Phase.Cooldown : Phase.Ready;
         cooldownUntil = Time.time + restartCooldown;
         currentAttack = -1;
-        inputBuffered = false;
+        if (!completed) presses.Clear(); // knocked back, left the ground or nobody pressed
         chainReached = false;
         hitThisSwing.Clear();
 

@@ -7,6 +7,9 @@ using UnityEngine;
 ///   • pitches nose-up on take-off and nose-down as it falls, compresses its suspension on landing;
 ///   • spins both wheels at the road speed; a small engine shimmer;
 ///   • wobbles after a hit, blinks while invulnerable, and topples over in a crash.
+///   • lifts the front wheel while the rider holds a wheelie: the bike turns about the rear axle, so the rear wheel stays
+///     on the road; it eases up to <see cref="wheelieAngle"/> and back down, never further (2026-12-24);
+///   • squats a little under boost and dips its nose under braking.
 /// Also drives the rider's lean and air tuck (<see cref="RiderRig"/>).
 /// </summary>
 [DefaultExecutionOrder(50)] // after BikeController has moved the bike
@@ -29,6 +32,20 @@ public class BikeVisual : MonoBehaviour
     [SerializeField, Range(0f, 30f)] private float airPitch = 11f;
     [SerializeField, Range(0f, 0.4f)] private float landingDip = 0.16f;
     [SerializeField, Range(1f, 30f)] private float suspensionStiffness = 16f;
+
+    [Header("Wheelie, boost, brake")]
+    [Tooltip("Highest front-wheel angle (degrees).")]
+    [SerializeField, Range(0f, 60f)] private float wheelieAngle = 34f;
+    [Tooltip("Seconds to ease up, and back down.")]
+    [SerializeField] private Vector2 wheelieEase = new Vector2(0.32f, 0.2f);
+    [Tooltip("Rear axle in the lean pivot's space (the point the bike turns about).")]
+    [SerializeField] private Vector3 rearAxle = new Vector3(0f, 0.36f, -0.72f);
+    [SerializeField, Range(0f, 10f)] private float boostSquat = 3f;
+    [SerializeField, Range(0f, 10f)] private float brakeDive = 3.5f;
+
+    /// <summary>Current front-wheel lift, 0..1 of the highest.</summary>
+    public float Wheelie01 => wheelieAngle > 0f ? wheelie / wheelieAngle : 0f;
+    private float wheelie, wheelieVel;
 
     /// <summary>
     /// While set, the bike takes exactly this pose (local Euler angles of the lean pivot) instead of the steering's: the
@@ -87,7 +104,7 @@ public class BikeVisual : MonoBehaviour
         float speed = Mathf.Max(1f, bike.Speed);
         float yaw = Mathf.Atan2(bike.SteerVelocity, speed) * Mathf.Rad2Deg * headingYaw;
 
-        float targetPitch = bike.Jump.Airborne ? Mathf.Clamp(-bike.Jump.VerticalSpeed * 1.4f, -airPitch, airPitch) : 0f;
+        float targetPitch = bike.Jump.Airborne ? Mathf.Clamp(-bike.Jump.VerticalSpeed * 1.4f, -airPitch, airPitch) : bike.Boosting ? boostSquat : -brakeDive * bike.BrakeAmount;
         pitch = Mathf.SmoothDamp(pitch, targetPitch, ref pitchVel, 0.12f, Mathf.Infinity, dt);
 
         // Suspension: a damped spring pulled back to 0 (landing pushes it down).
@@ -104,10 +121,17 @@ public class BikeVisual : MonoBehaviour
             roll = Mathf.Lerp(roll, 82f * Mathf.Sign(lean == 0f ? 1f : -lean), crashT * crashT);
         }
 
-        leanPivot.localPosition = new Vector3(0f, compression, 0f);
-        leanPivot.localRotation = Quaternion.Euler(-pitch, yaw, roll);
+        // In the air the front comes most of the way down, so jumps land on both wheels' normal arc.
+        float wantWheelie = bike.WheelieHeld ? wheelieAngle * (bike.Jump.Airborne ? 0.35f : 1f) : 0f;
+        wheelie = Mathf.SmoothDamp(wheelie, wantWheelie, ref wheelieVel, wantWheelie > wheelie ? wheelieEase.x : wheelieEase.y, Mathf.Infinity, dt);
+        wheelie = Mathf.Clamp(wheelie, 0f, wheelieAngle);
+        Quaternion ride = Quaternion.Euler(-pitch, yaw, roll), lift = Quaternion.Euler(-wheelie, 0f, 0f);
+        leanPivot.localPosition = new Vector3(0f, compression, 0f) + ride * (rearAxle - lift * rearAxle);
+        leanPivot.localRotation = ride * lift;
         if (CinematicPose.HasValue)
         {
+            wheelie = wheelieVel = 0f;
+            leanPivot.localPosition = new Vector3(0f, compression, 0f);
             leanPivot.localRotation = Quaternion.Euler(CinematicPose.Value);
             lean = Mathf.Clamp(CinematicPose.Value.z, -maxLean, maxLean);
             leanVel = 0f;

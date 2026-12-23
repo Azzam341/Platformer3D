@@ -224,7 +224,7 @@ public static class ForestChaseBuilder
         EditorSceneManager.MarkSceneDirty(scene);
         bool saved = EditorSceneManager.SaveScene(scene);
         report.AppendLine($"  {ScenePath}: ChaseSystems/ChaseDirector.checkpointGatePrefab -> {CheckpointGatePath} " +
-                          $"(checkpointsAt 1100 / 1900 / 2800 m and checkpointClearRoad 130 m are the script defaults); saved={saved}");
+                          $"(checkpointsAt 1100 / 1900 / 2800 / 3420 m and checkpointClearRoad 100 m are the script defaults); saved={saved}");
         return report.ToString();
     }
 
@@ -1057,13 +1057,13 @@ public static class ForestChaseBuilder
         dso.FindProperty("pursuerStartDistance").floatValue = PursuerStartDistance;
         dso.ApplyModifiedPropertiesWithoutUndo();
         report.AppendLine($"  ChaseSystems: ChaseEffects (shared sparks / flash particles with the blaster's VFX_Particle, 8 sound sources); ChaseDirector (intro 17 m/s for 2.6 s, hero camera {HeroCameraOffset} looking at {HeroLookAt} from the bike, FOV {HeroFieldOfView} (= the comic's last panel), giant {PursuerStartDistance} m behind; " +
-                          "tutorial log at 300 m, walker at 480 m, walker wall (blaster lesson) at 650 m, free play from 760 m; " +
-                          "stages: walkers (single, pairs, columns, slaloms), logs from 1100 m, bats from 1500 m, turrets from 1900 m, rocks and ravines from 2300 m, mixed from 2800 m; " +
-                          "speed 20 -> 34 m/s over 4 km; reaction window 2.1 -> 1.25 s, min 22 m; filler enemy between rows 45 -> 85 %; each blaster kill pushes the giant back 0.35 m; " +
-                          "checkpoint gates at 1100 / 1900 / 2800 m (Retry resumes there, 130 m clear road); " +
+                          "lessons to 750 m, then the fixed rows of ChaseDirector.Plan (practice, escalation, final chase), three giant charges; " +
+                          "speed 20 -> 34 m/s over 4 km; each blaster kill pushes the giant back 0.35 m; " +
+                          "checkpoint gates at 1100 / 1900 / 2800 / 3420 m (Retry resumes there, 100 m clear road); " +
                           "turret and shell prefabs, blaster) + ChaseTutorial (blaster)");
 
         AddFinale(director);
+        ChaseUpgrade.ApplyToOpenScene(report); // checkpoints, touch buttons, boost sound, demo ending
 
         var wind = new GameObject("Ambience_ForestWind");
         var ws = wind.AddComponent<AudioSource>();

@@ -23,6 +23,12 @@ using UnityEngine;
 /// 2026-12-24, owner: walkers could go inside the raised platforms. Those standing on a floor were open tables with a 1 cm
 /// thick top collider, so <see cref="SolidPlatforms"/> closes them into solid blocks (also called by SciFiFacilityBuilder).
 /// More health pickups as well, so there is one about every 15-30 m from room 2 on.
+///
+/// 2026-12-24, owner: <see cref="ShortenLab"/> keeps the tutorial rooms 1-4 and exactly two practice rooms (5 and 7, both
+/// raised platforms with pits and walkers) and removes the two locked arenas (6 and 8); what follows moves up, so the lab
+/// ends at z 270 instead of 356. SciFiFacilityBuilder still builds all eight rooms: after a rebuild run this again.
+/// <see cref="SolidPipes"/> gives the wall pipes colliders, and the platform faces of SolidPlatforms now end below the
+/// deck (their caps lay exactly in the deck's plane and flickered).
 /// </summary>
 public static class LabFixes
 {
@@ -36,14 +42,10 @@ public static class LabFixes
         ("Health_Room4_Exit", 12f, 133f),
         ("Health_Room5_Start", -12f, 151f),
         ("Health_Room5_North", -12f, 176f),
-        ("Health_Arena1_SW", -14f, 200f),
-        ("Health_Arena1_NE", 12f, 221f),
-        ("Health_Room7_Start", -12f, 237f),
-        ("Health_Room7_Island", 12f, 254f),
-        ("Health_Room7_Exit", 12f, 273f),
-        ("Health_Arena2_SW", -18f, 289f),
-        ("Health_Arena2_NE", 18f, 319f),
-        ("Health_Escape", -11f, 338f),
+        ("Health_Room6_Start", -12f, 197f),
+        ("Health_Room6_Island", 12f, 214f),
+        ("Health_Room6_Exit", 12f, 233f),
+        ("Health_Escape", -11f, 252f),
     };
 
     /// <summary>Raised platforms that stand on a floor (not over a pit): name and the height of that floor.</summary>
@@ -183,7 +185,8 @@ public static class LabFixes
             box.size = new Vector3(size, height, size);
 
             float a = inset, b = size - inset;
-            var scale = new Vector3(1f, height / 4f, (b - a) / 6f);
+            // The wall piece has a cap: 6 cm lower it stays hidden behind the deck's rim instead of fighting with the deck.
+            var scale = new Vector3(1f, (height - 0.06f) / 4f, (b - a) / 6f);
             Face("Face_S", new Vector3(a, 0f, a), 90f);
             Face("Face_N", new Vector3(b, 0f, b), 270f);
             Face("Face_W", new Vector3(a, 0f, b), 180f);
@@ -202,6 +205,145 @@ public static class LabFixes
             }
         }
         return $"  solid platforms: {count} of {FloorPlatforms.Length}\n" + sb;
+    }
+
+    /// <summary>One BoxCollider per wall pipe group (they had none), reaching to the wall so nobody slips behind.</summary>
+    public static string SolidPipes()
+    {
+        int count = 0;
+        foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+        {
+            bool west = t.name == "ServicePipes_W", east = t.name == "ServicePipes_E";
+            if (!west && !east) continue;
+            if (!t.TryGetComponent(out BoxCollider box)) box = t.gameObject.AddComponent<BoxCollider>();
+            box.isTrigger = false;
+            box.center = west ? new Vector3(-0.035f, 2f, 0.1f) : new Vector3(-0.04f, 2f, 0f);
+            box.size = west ? new Vector3(0.83f, 4f, 1.46f) : new Vector3(0.82f, 4f, 1.67f);
+            count++;
+        }
+        return $"  solid pipes: {count} BoxColliders on ServicePipes_W / _E\n";
+    }
+
+    [MenuItem("Platformer3D/Fixes/Lab: Shorten to Tutorial + 2 Practice Rooms (saves SciFiFacility)")]
+    public static void ShortenMenu() => Debug.Log(ApplyShorten());
+
+    public static string ApplyShorten()
+    {
+        var sb = new StringBuilder("LabFixes.ApplyShorten\n");
+        var active = EditorSceneManager.GetActiveScene();
+        if (active.isDirty) return sb.Append("  STOP: the open scene has unsaved changes.").ToString();
+        var scene = active.path == LabPath ? active : EditorSceneManager.OpenScene(LabPath, OpenSceneMode.Single);
+        sb.Append(ShortenLab());
+        sb.Append(SolidPlatforms());
+        sb.Append(SolidPipes());
+        sb.Append(CloseWallRecesses());
+        sb.Append(PlaceHealthPickups());
+        EditorSceneManager.MarkSceneDirty(scene);
+        sb.AppendLine($"  saved={EditorSceneManager.SaveScene(scene)}");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Removes rooms 6 and 8 with everything in them (z 192.5-232 and 285-330) and moves room 7 up by 40 m and the escape
+    /// room by 86 m. Objects are sorted by where they stand, so nothing of the old rooms is left behind.
+    /// </summary>
+    public static string ShortenLab()
+    {
+        var environment = GameObject.Find("Environment");
+        if (environment == null || environment.transform.Find("Room6_LockedArena01") == null) return "  shorten: rooms 6 and 8 are already gone\n";
+        var sb = new StringBuilder();
+        var remove = new System.Collections.Generic.List<GameObject>();
+        int moved = 0;
+
+        void Shift(Transform t, float by) { t.position += new Vector3(0f, 0f, by); moved++; }
+        void ByName(Transform parent, string name, float? shift)
+        {
+            var t = parent.Find(name);
+            if (t == null) { sb.AppendLine($"    CHECK: {parent.name}/{name} not found"); return; }
+            if (shift.HasValue) Shift(t, shift.Value); else remove.Add(t.gameObject);
+        }
+        void ByPlace(Transform parent)
+        {
+            foreach (Transform t in parent)
+            {
+                float z = CentreZ(t);
+                if (z >= 192.5f && z < 232f || z >= 285f && z < 330f) remove.Add(t.gameObject);
+                else if (z >= 232f && z < 285f) Shift(t, -40f);
+                else if (z >= 330f) Shift(t, -86f);
+            }
+        }
+
+        var env = environment.transform;
+        ByName(env, "Room6_LockedArena01", null);
+        ByName(env, "Room8_LockedArena02", null);
+        ByName(env, "Room7_TraversalCombat", -40f);
+        ByName(env, "FinalRoom_Escape", -86f);
+        ByPlace(env.Find("Corridors"));
+        var enemies = GameObject.Find("Enemies").transform;
+        ByName(enemies, "Room6", null);
+        ByName(enemies, "Room8", null);
+        ByName(enemies, "Room7", -40f);
+        var systems = GameObject.Find("EncounterSystems").transform;
+        ByName(systems, "Encounter06_LockedArena01", null);
+        ByName(systems, "Encounter08_LockedArena02", null);
+        ByPlace(systems);
+        ByPlace(GameObject.Find("EnergyBarriers").transform);
+        var triggers = GameObject.Find("LevelTriggers").transform;
+        ByName(triggers.Find("RoomCheckpoints"), "Checkpoint_06_ZONE_6", null);
+        ByName(triggers.Find("RoomCheckpoints"), "Checkpoint_08_ZONE_8", null);
+        ByName(triggers.Find("RoomCheckpoints"), "Checkpoint_07_ZONE_7", -40f);
+        ByName(triggers.Find("RoomCheckpoints"), "Checkpoint_09_EXIT", -86f);
+        foreach (Transform t in triggers.Find("FallRecoveryTriggers"))
+            if (t.name.StartsWith("Room7")) Shift(t, -40f);
+        ByPlace(triggers.Find("FallHazardMarkers"));
+        ByPlace(GameObject.Find("Lighting").transform);
+
+        foreach (var go in remove) if (go != null) Object.DestroyImmediate(go);
+
+        // References: the exit and the objective only wait for the fights that are left.
+        foreach (var b in Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include))
+        {
+            if (!(b is EscapeEnding || b is ObjectiveDisplay)) continue;
+            var so = new SerializedObject(b);
+            var list = so.FindProperty(b is EscapeEnding ? "requiredEncounters" : "encounters");
+            for (int i = list.arraySize - 1; i >= 0; i--)
+            {
+                var item = list.GetArrayElementAtIndex(i);
+                if (item.objectReferenceValue != null) continue;
+                list.DeleteArrayElementAtIndex(i);
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            sb.AppendLine($"    {b.GetType().Name}: {list.arraySize} encounters");
+        }
+        Renumber("Checkpoint_07_ZONE_7", "Checkpoint_06_ZONE_6", 6, "ZONE 6");
+        Renumber("Checkpoint_09_EXIT", "Checkpoint_07_EXIT", 7, null);
+        env.Find("Room7_TraversalCombat").name = "Room6_TraversalCombat";
+        enemies.Find("Room7").name = "Room6";
+        var trigger = systems.Find("EncounterTrigger07");
+        if (trigger != null) trigger.name = "EncounterTrigger06";
+        systems.Find("Encounter07_TraversalCombat").name = "Encounter06_TraversalCombat";
+        sb.AppendLine(SciFiFacilityBuilder.ReplaceZoneNumber(env.Find("Room6_TraversalCombat"), 7, 6));
+        return $"  shorten: {remove.Count} objects removed (rooms 6 and 8), {moved} moved up\n" + sb;
+
+        void Renumber(string from, string to, int order, string label)
+        {
+            var t = triggers.Find("RoomCheckpoints").Find(from);
+            var so = new SerializedObject(t.GetComponent<RoomCheckpoint>());
+            so.FindProperty("order").intValue = order;
+            if (label != null) so.FindProperty("roomName").stringValue = label;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            t.name = to;
+        }
+    }
+
+    /// <summary>Where an object stands along the lab: the centre of what it shows, or its pivot.</summary>
+    private static float CentreZ(Transform t)
+    {
+        var renderers = t.GetComponentsInChildren<MeshRenderer>(true);
+        if (renderers.Length == 0) return t.position.z;
+        var b = renderers[0].bounds;
+        foreach (var r in renderers) b.Encapsulate(r.bounds);
+        return b.center.z;
     }
 
     public static string PlaceHealthPickups()

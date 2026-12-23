@@ -23,6 +23,10 @@ public class VictoryScreen : MonoBehaviour
     [SerializeField] private Button nextLevelButton;
     [SerializeField] private Button replayButton;
     [SerializeField] private Button mainMenuButton;
+    [Tooltip("Shown only at the end of the demo (GameStateManager.DemoEnd), and never in a browser.")]
+    [SerializeField] private Button quitButton;
+    [Tooltip("Window width at the end of the demo: the thank-you needs more room than the results.")]
+    [SerializeField] private float demoEndWidth = 1080f;
 
     private void Awake()
     {
@@ -35,6 +39,7 @@ public class VictoryScreen : MonoBehaviour
         if (nextLevelButton != null) nextLevelButton.onClick.AddListener(OnNextLevel);
         if (replayButton != null) replayButton.onClick.AddListener(OnReplay);
         if (mainMenuButton != null) mainMenuButton.onClick.AddListener(OnMainMenu);
+        if (quitButton != null) quitButton.onClick.AddListener(OnQuit);
     }
 
     private void OnDisable()
@@ -43,6 +48,7 @@ public class VictoryScreen : MonoBehaviour
         if (nextLevelButton != null) nextLevelButton.onClick.RemoveListener(OnNextLevel);
         if (replayButton != null) replayButton.onClick.RemoveListener(OnReplay);
         if (mainMenuButton != null) mainMenuButton.onClick.RemoveListener(OnMainMenu);
+        if (quitButton != null) quitButton.onClick.RemoveListener(OnQuit);
     }
 
     private void Start()
@@ -67,6 +73,20 @@ public class VictoryScreen : MonoBehaviour
             subtitleText.text = game.VictorySubtitle;
             subtitleText.gameObject.SetActive(!string.IsNullOrEmpty(game.VictorySubtitle));
         }
+        if (game.DemoEnd)
+        {
+            foreach (var b in new[] { nextLevelButton, replayButton }) if (b != null) b.gameObject.SetActive(false);
+            if (statLabels != null) statLabels.transform.parent.gameObject.SetActive(false);
+            if (quitButton != null) quitButton.gameObject.SetActive(Application.platform != RuntimePlatform.WebGLPlayer);
+            if (titleText != null)
+            {
+                var window = (RectTransform)titleText.transform.parent;
+                window.sizeDelta = new Vector2(demoEndWidth, window.sizeDelta.y);
+            }
+            if (subtitleText != null) subtitleText.textWrappingMode = TextWrappingModes.Normal;
+            panel.Show(mainMenuButton);
+            return;
+        }
         FillStats(game.Stats);
         panel.Show(hasNext ? nextLevelButton : replayButton);
     }
@@ -90,4 +110,13 @@ public class VictoryScreen : MonoBehaviour
     private void OnNextLevel() => game.LoadNextLevel();
     private void OnReplay() => game.ReplayLevel();
     private void OnMainMenu() => game.LoadMainMenu();
+
+    private void OnQuit()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
 }

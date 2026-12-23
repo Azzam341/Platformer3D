@@ -54,6 +54,30 @@ public static class AndroidBuilder
         Debug.Log("[AndroidBuilder] " + text);
     }
 
+    /// <summary>Builds the 64-bit Windows game to Builds/Windows/Unit06.exe, then makes Android the active platform again.</summary>
+    [MenuItem("Build/Windows (64-bit)")]
+    public static void BuildWindows()
+    {
+        string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+        string dir = Path.Combine(projectRoot, "Builds/Windows");
+        Directory.CreateDirectory(dir);
+        string text;
+        try
+        {
+            var s = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = EditorBuildSettings.scenes.Where(x => x.enabled).Select(x => x.path).ToArray(),
+                locationPathName = Path.Combine(dir, "Unit06.exe"),
+                target = BuildTarget.StandaloneWindows64,
+                targetGroup = BuildTargetGroup.Standalone,
+            }).summary;
+            text = $"result={s.result}\nerrors={s.totalErrors}\nwarnings={s.totalWarnings}\nsizeBytes={s.totalSize}\ntime={s.totalTime}\n";
+        }
+        catch (System.Exception e) { text = "result=Exception\n" + e; }
+        File.WriteAllText(Path.Combine(dir, "build_result.txt"), text);
+        EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+    }
+
     /// <summary>Starts the build on the next editor tick so the caller returns immediately.</summary>
     public static void BuildApkDeferred() => EditorApplication.delayCall += BuildApk;
 }

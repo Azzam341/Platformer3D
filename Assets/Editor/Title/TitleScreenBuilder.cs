@@ -747,11 +747,14 @@ public static class TitleScreenBuilder
         var rows = new[]
         {
             new[] { ("Move", "W A S D / Arrows"), ("Camera", "Mouse"), ("Jump", "Space"), ("Hover", "Hold Space mid-jump"), ("Sprint", "Left Shift"),
-                    ("Attack / Shoot", "Left Mouse / J"), ("Switch weapon", "Right Mouse"), ("Pause", "Esc") },
+                    ("Attack / Shoot", "Left Mouse / J"), ("Switch weapon", "Right Mouse"), ("Pause", "Esc"),
+                    ("Bike boost", "Hold Left Shift"), ("Bike brake", "Hold Left Ctrl"), ("Wheelie", "S / Down") },
             new[] { ("Move", "Left stick / D-pad"), ("Camera", "Right stick"), ("Jump", "A"), ("Hover", "Hold A mid-jump"), ("Sprint", "Left stick click / LT"),
-                    ("Attack / Shoot", "X / RT / RB"), ("Switch weapon", "Y / LB"), ("Reset camera", "Right stick click"), ("Pause", "Start / Select"), ("Back", "B (in menus)") },
+                    ("Attack / Shoot", "X / RT / RB"), ("Switch weapon", "Y / LB"), ("Reset camera", "Right stick click"), ("Pause", "Start / Select"), ("Back", "B (in menus)"),
+                    ("Bike boost", "Hold LB"), ("Bike brake", "Hold LT"), ("Wheelie", "Left stick back") },
             new[] { ("Move", "Left joystick"), ("Camera", "Drag on the right side"), ("Jump", "Jump button"), ("Hover", "Hold Jump mid-jump"), ("Sprint", "Sprint button"),
-                    ("Attack / Shoot", "Attack button"), ("Switch weapon", "MODE button"), ("Pause", "II button (top left)") },
+                    ("Attack / Shoot", "Attack button"), ("Switch weapon", "MODE button"), ("Pause", "II button (top left)"),
+                    ("Bike boost", "Hold BOOST button"), ("Bike brake", "Hold BRAKE button"), ("Wheelie", "WHEELIE button") },
         };
         for (int c = 0; c < 3; c++)
         {

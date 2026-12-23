@@ -1,0 +1,8 @@
+Music in UNIT 06. All three tracks are CC0 1.0 (public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/).
+The licence was read on each OpenGameArt page on 2026-12-24. No credit is required; the authors are named as a courtesy.
+
+music_lab.ogg     "Laboratory X11" (loop version) by Tsorthan Grove   https://opengameart.org/content/laboratory-x11
+music_forest.ogg  "Joyful Jungle" (140 BPM) by MintoDog               https://opengameart.org/content/joyful-jungle
+music_chase.ogg   "Super Wreck Roadway" (loop version) by Umplix      https://opengameart.org/content/super-wreck-roadway
+
+Changes: volume levelled, saved as OGG Vorbis; a 4 ms fade on the last samples of the chase track.

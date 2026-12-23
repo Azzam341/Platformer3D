@@ -273,6 +273,7 @@ public class BikeBlaster : MonoBehaviour
             if (r == null) continue;
             Color c = energyBase[i];
             float strength = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+            block ??= new MaterialPropertyBlock();
             r.GetPropertyBlock(block);
             block.SetColor(BaseColorId, Color.Lerp(c, hotColor * strength, hot) * (Mathf.Lerp(1f, energyFlare, k) * pulse));
             r.SetPropertyBlock(block);

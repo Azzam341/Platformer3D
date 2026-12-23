@@ -20,6 +20,11 @@ public struct DamageInfo
     public Vector3 KnockbackDirection;
     /// <summary>Upward knockback speed (m/s). Negative = use the receiver's own default pop.</summary>
     public float KnockbackUp;
+    /// <summary>
+    /// Damage from the world itself (a pit, water): it is applied even during the invulnerability an enemy's hit or a
+    /// respawn gave. The hazard makes sure one fall is only charged once.
+    /// </summary>
+    public bool Environmental;
 
     public DamageInfo(float amount, GameObject source, Vector3 point, float knockback = 0f)
     {
@@ -29,6 +34,7 @@ public struct DamageInfo
         Knockback = knockback;
         KnockbackDirection = Vector3.zero;
         KnockbackUp = -1f;
+        Environmental = false;
     }
 
     /// <summary>Hit with an explicit knockback direction and upward speed (launchers, uppercuts).</summary>
@@ -38,6 +44,10 @@ public struct DamageInfo
         KnockbackDirection = knockbackDirection;
         KnockbackUp = knockbackUp;
     }
+
+    /// <summary>Damage from falling into a pit or water: not blocked by invulnerability.</summary>
+    public static DamageInfo FromEnvironment(float amount, GameObject source, Vector3 point) =>
+        new DamageInfo(amount, source, point) { Environmental = true };
 
     /// <summary>Horizontal unit direction the receiver should be pushed in.</summary>
     public Vector3 KnockbackDirectionFor(Transform receiver)

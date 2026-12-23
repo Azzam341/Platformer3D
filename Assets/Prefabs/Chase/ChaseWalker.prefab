@@ -56,6 +56,10 @@ PrefabInstance:
       propertyPath: currentHealth
       value: 40
       objectReference: {fileID: 0}
+    - target: {fileID: 3300605572167277415, guid: 43b6f0a34b747c74cba02a2875addb72, type: 3}
+      propertyPath: iFrameDuration
+      value: 0.1
+      objectReference: {fileID: 0}
     - target: {fileID: 4240246922057899217, guid: 43b6f0a34b747c74cba02a2875addb72, type: 3}
       propertyPath: m_Name
       value: ChaseWalker

@@ -340,6 +340,8 @@ public static partial class ForestEscapeBuilder
         // ---- Pickups and enemy drops (2026-12-14) ----
         PlacePickups();
         AddLootDrops(e);
+        Finish(); // river ends, ravine water (2026-12-24)
+        CombatTuning.ApplyToOpenScene(report);
 
         // ---- Player: starts outside the lab door with the blaster drawn ----
         var player = Object.FindAnyObjectByType<PlayerController>();
@@ -357,17 +359,17 @@ public static partial class ForestEscapeBuilder
         SetCue(gso2, "cooledSound", "gun_cooled", 0.6f);
         SetCue(gso2, "drySound", "gun_dry", 0.7f);
         gso2.FindProperty("useAmmo").boolValue = true;
-        gso2.FindProperty("maxAmmo").intValue = 60;
-        gso2.FindProperty("startAmmo").intValue = 40;
-        gso2.FindProperty("respawnAmmo").intValue = 30;
+        gso2.FindProperty("maxAmmo").intValue = PlayerGun.AmmoCap;
+        gso2.FindProperty("startAmmo").intValue = 15;
+        gso2.FindProperty("respawnAmmo").intValue = 12;
         gso2.ApplyModifiedPropertiesWithoutUndo();
         var hudRoot = GameObject.Find("HUD");
         var gunStatus = hudRoot.AddComponent<GunStatusDisplay>();
         var gsd = new SerializedObject(gunStatus);
         gsd.FindProperty("font").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(AssetDatabase.GUIDToAssetPath(FontGuid));
         gsd.ApplyModifiedPropertiesWithoutUndo();
-        report.AppendLine("  Player/PlayerGun heat + cells: heatPerShot 0.085 (about 12 shots in a row), cool delay 0.35 s, cool 0.55/s, overheated lock until cool (0.5/s, 2 s); " +
-                          "useAmmo on, maxAmmo 60, startAmmo 40, respawnAmmo 30; overheatSound gun_overheat 0.85, cooledSound gun_cooled 0.6, drySound gun_dry 0.7; " +
+        report.AppendLine("  Player/PlayerGun heat + cells: see CombatTuning (9 shots in a row), cool delay 0.35 s, cool 0.55/s, overheated lock until cool (0.5/s, 2 s); " +
+                          "useAmmo on, maxAmmo 25, startAmmo 15, respawnAmmo 12; overheatSound gun_overheat 0.85, cooledSound gun_cooled 0.6, drySound gun_dry 0.7; " +
                           "HUD + GunStatusDisplay (builds a heat bar + cell count 58 px under the crosshair at runtime, Gun mode only; LiberationSans SDF)");
         var camRig = Object.FindAnyObjectByType<ThirdPersonCamera>();
         var cso = new SerializedObject(camRig);
@@ -550,8 +552,9 @@ public static partial class ForestEscapeBuilder
         {
             if (float.IsNaN(c.Water)) continue;
             var line = (Vector2[])c.Line.Clone(); // run the water 3 m past each end, under the banks, so it never ends in a straight cut
-            line[0] -= (line[1] - line[0]).normalized * 3f;
-            line[line.Length - 1] += (line[line.Length - 1] - line[line.Length - 2]).normalized * 3f;
+            float past = c.Name == "WaterfallPool" ? 13f : 3f; // the pool's basin reaches further
+            line[0] -= (line[1] - line[0]).normalized * past;
+            line[line.Length - 1] += (line[line.Length - 1] - line[line.Length - 2]).normalized * past;
             var mesh = StripMesh($"Water_{c.Name}", line, c.Water, c.Floor < -10f ? c.Half + 1f : c.Half + c.Edge + 0.5f);
             generatedMeshes.Add(mesh);
             var go = new GameObject($"Water_{c.Name}");
@@ -671,14 +674,13 @@ public static partial class ForestEscapeBuilder
         lamp.transform.localScale = new Vector3(0.45f, 0.3f, 0.45f);
         lamp.GetComponent<MeshRenderer>().sharedMaterial = lampMat;
 
-        var siren = NewAudio(audio, "Ambience_LabAlarm", new Vector3(0f, 4f, -4f), "lab_alarm_loop", 0.35f, 4f, 55f);
+        // No alarm sound here (2026-12-24): it wailed on every start and retry. The red lamp stays.
         report.AppendLine("  S00_LabExit/EmergencyExit: 3D Scifi Kit pieces as in SciFiFacility's escape gate, seen from outside (wall line z -5..-3): HalfWall_W (-9,0,-5) / HalfWall_E (5,0,-5) Wall_Simple_01_Half yaw 90; " +
                           "DoorLeaf_L/R DoorWay_01_Large (±0.9,0,-4) (R mirrored), DoorFrame_L/R (kit colliders and door sounds off); UpperWall_1..3 Wall_Cube_01_Long y 4; GapFloor strip; ApronFloor 6x6 (x -3..3, z -3..3); " +
                           "Blocker_L/R box colliders; LabLightPanel cube (6 x 4.2 x 6 at (0,2.1,-8.2), LabDoorGlow.mat URP Unlit HDR cool white, keeps its BoxCollider = no way back into the lab); " +
                           "PerimeterFence: chain-link lab fence (see below); rocks DoorRock_W/E/E2/W2; LabHill (Jermesa mountain_terrain_01 x1.35 centred (0,-1.5,-27)) behind the door");
         report.AppendLine("  lab exit lights/audio: Light_LabDoorSpill (spot, cool white 7, range 22, 75 deg, pitched 24 deg north out of the door), Light_LabDoorGlow (point 2.5, range 9), " +
-                          "Light_LabAlarm (point red, LightPulse 0.2..4 at 0.85 Hz) + AlarmLamp sphere (AlarmLamp.mat unlit HDR red); " +
-                          $"{siren.name} (lab_alarm_loop, 3D 4-55 m, 0.35)");
+                          "Light_LabAlarm (point red, LightPulse 0.2..4 at 0.85 Hz) + AlarmLamp sphere (AlarmLamp.mat unlit HDR red)");
     }
 
     // =================================================================================================
@@ -1677,7 +1679,7 @@ public static partial class ForestEscapeBuilder
         string arena = "Robots, bats and a turret - deal with the turret on the ledge first, and keep moving";
         string pool = "The far side of the pool is in a turret's range - wait on the stone for a burst to end, then ride over and hide behind the island rock";
         string canyonHint = "Walkers below, a turret on the ledge - push from rock to rock and keep moving";
-        string supplies = "Beaten robots drop blue energy cells for the blaster - and holding the trigger too long overheats it. Green kits repair you";
+        string supplies = "Energy cells are scarce (25 at most): save the blaster for turrets and bats, use fists on walkers. Holding the trigger too long overheats it. Green kits repair you";
         string hollow = "Hop the stones over the stream - a bat guards the water and walkers wait on the far bank";
         var data = new (TutorialPrompts.Action action, TutorialZone zone, bool always, float duration, string kb, string pad, string touch)[]
         {
@@ -1989,18 +1991,18 @@ public static partial class ForestEscapeBuilder
             if (!isHealth)
             {
                 var so = new SerializedObject(go.GetComponent<AmmoPickup>());
-                so.FindProperty("cells").intValue = 12;
+                so.FindProperty("cells").intValue = 6;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
             placed++;
-            string kind = isHealth ? "HealthPickup, 35% of max health" : "AmmoPickup cache, 12 cells";
+            string kind = isHealth ? "HealthPickup, 35% of max health" : "AmmoPickup cache, 6 cells";
             string nudged = (new Vector2(at.x, at.z) - new Vector2(x, z)).sqrMagnitude > 0.01f ? $" (nudged from ({x}, {z}))" : "";
             report.AppendLine($"  pickup Pickups/{name} ({kind}) at {at}{nudged}");
         }
         report.AppendLine($"  pickups: {placed} of {spots.Length} placed (prefabs from PickupPrefabBuilder; placed pickups never expire)");
     }
 
-    /// <summary>Every enemy drops energy cells when it dies (EnemyLootDrop): walkers 85%, bats always, turrets two.</summary>
+    /// <summary>Every enemy drops energy cells when it dies (EnemyLootDrop): an uncommon chance, see CombatTuning.</summary>
     private static void AddLootDrops(Encounters e)
     {
         var ammo = Load(PickupPrefabBuilder.AmmoPath).GetComponent<AmmoPickup>();
@@ -2012,14 +2014,14 @@ public static partial class ForestEscapeBuilder
             var drop = go.AddComponent<EnemyLootDrop>();
             var so = new SerializedObject(drop);
             so.FindProperty("ammoPrefab").objectReferenceValue = ammo;
-            so.FindProperty("chance").floatValue = turret || bat ? 1f : 0.85f;
-            so.FindProperty("count").intValue = turret ? 2 : 1;
-            so.FindProperty("cellsPerPickup").intValue = 8;
+            so.FindProperty("chance").floatValue = turret ? 0.5f : 0.25f;
+            so.FindProperty("count").intValue = 1;
+            so.FindProperty("cellsPerPickup").intValue = turret ? 5 : 4;
             so.FindProperty("dropHeight").floatValue = turret ? 1.4f : bat ? 0.2f : 0.8f;
             so.ApplyModifiedPropertiesWithoutUndo();
             if (turret) turrets++; else if (bat) bats++; else walkers++;
         }
-        report.AppendLine($"  enemy drops: EnemyLootDrop (AmmoPickup, 8 cells each) on {walkers} walkers (85%), {bats} bats (always), {turrets} turrets (two pickups); drops pop out in an arc, fly to the player within 2.5 m, blink out after 30 s");
+        report.AppendLine($"  enemy drops: EnemyLootDrop (AmmoPickup) on {walkers} walkers and {bats} bats (25%, 4 cells), {turrets} turrets (50%, 5 cells); drops pop out in an arc, fly to the player within 2.5 m, blink out after 30 s");
     }
 
     private static void SetCue(SerializedObject so, string cue, string clip, float volume)

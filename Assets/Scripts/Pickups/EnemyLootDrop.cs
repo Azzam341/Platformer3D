@@ -11,15 +11,16 @@ public class EnemyLootDrop : MonoBehaviour
     [Tooltip("The pickup prefab dropped (an AmmoPickup).")]
     [SerializeField] private AmmoPickup ammoPrefab;
     [Tooltip("Chance (0..1) of a drop on each death.")]
-    [SerializeField, Range(0f, 1f)] private float chance = 1f;
+    [SerializeField, Range(0f, 1f)] private float chance = 0.25f;
     [Tooltip("How many pickups drop (each rolls the chance).")]
     [SerializeField, Range(1, 4)] private int count = 1;
     [Tooltip("Cells in each dropped pickup.")]
-    [SerializeField, Range(1, 99)] private int cellsPerPickup = 8;
+    [SerializeField, Range(1, 99)] private int cellsPerPickup = 4;
     [Tooltip("Height above the enemy's pivot the drop starts from (m).")]
     [SerializeField, Range(0f, 3f)] private float dropHeight = 0.8f;
 
     private EnemyHealth health;
+    private bool rolled; // a revived enemy (checkpoint respawn) doesn't roll again
     private static readonly System.Collections.Generic.Dictionary<AmmoPickup, System.Collections.Generic.List<AmmoPickup>> Pools =
         new System.Collections.Generic.Dictionary<AmmoPickup, System.Collections.Generic.List<AmmoPickup>>();
 
@@ -29,10 +30,11 @@ public class EnemyLootDrop : MonoBehaviour
 
     private void OnDied()
     {
-        if (ammoPrefab == null) return;
+        if (ammoPrefab == null || rolled) return;
         var player = FindAnyObjectByType<PlayerController>();
         if (player == null || player.GetComponent<PlayerGun>() == null) return;
         if (player.WeaponMode != null && !player.WeaponMode.GunAvailable) return;
+        rolled = true;
         for (int i = 0; i < count; i++)
         {
             if (Random.value > chance) continue;

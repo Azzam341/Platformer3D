@@ -50,6 +50,7 @@ public class HazardMarker : MonoBehaviour
         if (target == null) return;
         var c = color;
         c.a = color.a * (1f - pulseAmount * 0.5f * (1f + Mathf.Sin(t * pulseSpeed)));
+        block ??= new MaterialPropertyBlock(); // lost when scripts reload in the Editor
         target.GetPropertyBlock(block);
         block.SetColor(BaseColorId, c);
         target.SetPropertyBlock(block);

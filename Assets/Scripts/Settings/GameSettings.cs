@@ -37,6 +37,7 @@ public class SettingsData
     public float ambienceVolume = 1f;
     public float storyVolume = 1f;
     public float interfaceVolume = 1f;
+    public float musicVolume = 0.8f;
 
     // ---- Controls
     public float mouseSensitivity = 1f;  // multipliers of the game's tuned defaults

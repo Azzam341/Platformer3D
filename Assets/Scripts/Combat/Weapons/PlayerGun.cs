@@ -23,6 +23,9 @@ using UnityEngine.Pool;
 [RequireComponent(typeof(PlayerController), typeof(PlayerWeaponMode))]
 public class PlayerGun : MonoBehaviour
 {
+    /// <summary>The blaster never holds more energy cells than this, whatever the scene or a pickup says.</summary>
+    public const int AmmoCap = 25;
+
     [Header("References")]
     [Tooltip("Where bolts leave the gun (the barrel tip); its forward (+Z) is the barrel direction.")]
     [SerializeField] private Transform muzzle;
@@ -34,6 +37,11 @@ public class PlayerGun : MonoBehaviour
     [Header("Aim")]
     [Tooltip("Longest aim ray (m); with no hit the bolt flies to a point this far along the view.")]
     [SerializeField, Range(10f, 500f)] private float maxAimDistance = 150f;
+    [Tooltip("Scenery (a tree trunk, a wall) closer than this in front of the muzzle doesn't bend the aim: the gun keeps " +
+             "pointing along the view, to a point this far ahead.")]
+    [SerializeField, Range(0.5f, 10f)] private float minSceneryAim = 4f;
+    [Tooltip("The same for enemies: much closer ones still count, but the gun never folds onto a point beside the muzzle.")]
+    [SerializeField, Range(0.25f, 5f)] private float minTargetAim = 1f;
     [Tooltip("What the aim ray and the bolts can hit.")]
     [SerializeField] private LayerMask hitMask = ~0;
     [Tooltip("Spine bones turned to point the gun at the target, lowest first, with their share of the turn.")]
@@ -46,13 +54,13 @@ public class PlayerGun : MonoBehaviour
 
     [Header("Firing")]
     [Tooltip("Seconds between shots while the fire input is held.")]
-    [SerializeField, Range(0.03f, 2f)] private float fireInterval = 0.16f;
+    [SerializeField, Range(0.03f, 2f)] private float fireInterval = 0.28f;
     [Tooltip("Shots only fire once the gun is at least this far drawn (stops shots during the switch).")]
     [SerializeField, Range(0f, 1f)] private float minReadyWeight = 0.6f;
 
     [Header("Heat (overheat)")]
-    [Tooltip("Heat added per shot (1 = overheated). 0.085 = about 12 shots in a row.")]
-    [SerializeField, Range(0f, 0.5f)] private float heatPerShot = 0.085f;
+    [Tooltip("Heat added per shot (1 = overheated). 0.12 = 9 shots in a row.")]
+    [SerializeField, Range(0f, 0.5f)] private float heatPerShot = 0.12f;
     [Tooltip("Seconds after the last shot before the blaster starts to cool.")]
     [SerializeField, Range(0f, 2f)] private float coolDelay = 0.35f;
     [Tooltip("Heat lost per second while cooling normally.")]
@@ -69,17 +77,22 @@ public class PlayerGun : MonoBehaviour
     [Header("Energy cells (ammo)")]
     [Tooltip("Off: unlimited shots (only the heat limits firing).")]
     [SerializeField] private bool useAmmo = true;
-    [SerializeField, Range(1, 999)] private int maxAmmo = 60;
-    [SerializeField, Range(0, 999)] private int startAmmo = 40;
+    [SerializeField, Range(1, AmmoCap)] private int maxAmmo = AmmoCap;
+    [SerializeField, Range(0, AmmoCap)] private int startAmmo = 15;
     [Tooltip("After a checkpoint respawn the blaster has at least this many cells, so a death never leaves it empty.")]
-    [SerializeField, Range(0, 999)] private int respawnAmmo = 30;
+    [SerializeField, Range(0, AmmoCap)] private int respawnAmmo = 12;
+    [Tooltip("An almost empty blaster slowly makes its own cells, up to this many (0 = off), so a turret that fists " +
+             "can't reach can always be beaten.")]
+    [SerializeField, Range(0, 10)] private int reserveCells = 3;
+    [Tooltip("Seconds per cell of that emergency recharge.")]
+    [SerializeField, Range(0.5f, 30f)] private float reserveSeconds = 4f;
 
     [Header("Projectile")]
     [SerializeField] private LaserBolt boltPrefab;
     [SerializeField, Range(5f, 300f)] private float boltSpeed = 70f;
     [Tooltip("Seconds before a bolt that hit nothing returns to the pool.")]
     [SerializeField, Range(0.1f, 10f)] private float boltLifetime = 1.6f;
-    [SerializeField, Min(0f)] private float damage = 12f;
+    [SerializeField, Min(0f)] private float damage = 30f;
     [Tooltip("Knockback speed given to what the bolt hits (m/s).")]
     [SerializeField, Min(0f)] private float knockback = 2.5f;
     [Tooltip("Bolts created up front.")]
@@ -142,6 +155,9 @@ public class PlayerGun : MonoBehaviour
     private bool overheated;
     private float lastShotTime = float.NegativeInfinity;
     private int ammo;
+    private float reserveClock;
+    private float firePressedUntil = float.NegativeInfinity;
+    private float aimNearness; // 1 / distance along the view, eased so passing trees never make the arm flick
     private CheckpointManager checkpoints;
 
     /// <summary>World point the gun aims at this frame.</summary>
@@ -195,6 +211,7 @@ public class PlayerGun : MonoBehaviour
             sparks = PlayerAttackEffects.CreateImpactParticles("Gun_Sparks", poolRoot, particleMaterial, true, 192, particleGlow, sparkGravity, block);
             flashes = PlayerAttackEffects.CreateImpactParticles("Gun_Flash", poolRoot, particleMaterial, false, 64, particleGlow, 0f, block);
         }
+        maxAmmo = Mathf.Clamp(maxAmmo, 1, AmmoCap);
         ammo = Mathf.Clamp(startAmmo, 0, maxAmmo);
         checkpoints = FindAnyObjectByType<CheckpointManager>();
     }
@@ -226,8 +243,20 @@ public class PlayerGun : MonoBehaviour
         return ammo - before;
     }
 
+    /// <summary>Emergency recharge: an almost empty blaster slowly gets back to a few cells.</summary>
+    private void UpdateReserve(float dt)
+    {
+        if (!useAmmo || !weaponMode.GunAvailable || ammo >= Mathf.Min(reserveCells, maxAmmo)) { reserveClock = 0f; return; }
+        if (Time.time - lastShotTime < 1f) return;
+        reserveClock += dt;
+        if (reserveClock < reserveSeconds) return;
+        reserveClock = 0f;
+        SetAmmo(ammo + 1);
+    }
+
     private void SetAmmo(int value)
     {
+        value = Mathf.Clamp(value, 0, maxAmmo);
         if (value == ammo) return;
         ammo = value;
         AmmoChanged?.Invoke(ammo);
@@ -289,6 +318,7 @@ public class PlayerGun : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f || aimCamera == null) return;
         UpdateHeat(dt); // the blaster cools in either combat mode
+        UpdateReserve(dt);
         UpdateFlashes(dt);
 
         float weight = weaponMode.GunWeight;
@@ -296,16 +326,19 @@ public class PlayerGun : MonoBehaviour
 
         if (player.IsDead) return;
         FaceCamera(dt);
-        UpdateAimPoint();
+        UpdateAimPoint(dt);
         AimUpperBody(weight);
         ApplyRecoil(dt);
 
         var input = player.Input;
-        bool wantsFire = (input != null && input.AttackHeld && weaponMode.IsGunMode) || fireRequestedByEvent;
+        // A quick tap between two shots is remembered until the blaster may fire again.
+        if (input != null && input.AttackPressed) firePressedUntil = Time.time + fireInterval;
+        bool wantsFire = (input != null && weaponMode.IsGunMode && (input.AttackHeld || Time.time <= firePressedUntil)) || fireRequestedByEvent;
         fireRequestedByEvent = false;
         if (wantsFire && weight >= minReadyWeight && Time.time >= nextShotTime && !overheated)
         {
             nextShotTime = Time.time + fireInterval;
+            firePressedUntil = float.NegativeInfinity;
             if (useAmmo && ammo <= 0)
             {
                 if (audioSource != null) drySound.Play(audioSource);
@@ -316,7 +349,7 @@ public class PlayerGun : MonoBehaviour
     }
 
     /// <summary>Camera-centre ray: nearest valid hit beyond the player, or a far point straight ahead.</summary>
-    private void UpdateAimPoint()
+    private void UpdateAimPoint(float dt)
     {
         var camT = aimCamera.transform;
         Vector3 origin = camT.position, forward = camT.forward;
@@ -326,7 +359,7 @@ public class PlayerGun : MonoBehaviour
 
         int count = Physics.RaycastNonAlloc(origin, forward, aimHits, maxAimDistance, hitMask, QueryTriggerInteraction.Collide);
         float nearest = float.MaxValue;
-        Vector3 point = origin + forward * maxAimDistance;
+        float distance = maxAimDistance;
         bool onTarget = false;
         for (int i = 0; i < count; i++)
         {
@@ -335,12 +368,18 @@ public class PlayerGun : MonoBehaviour
             if (h.collider.transform.IsChildOf(self)) continue;
             if (h.collider.isTrigger && h.collider.GetComponent<Hurtbox>() == null) continue;
             nearest = h.distance;
-            point = h.point;
+            distance = h.distance;
             onTarget = h.collider.GetComponentInParent<IDamageable>() != null;
         }
-        // A target behind the muzzle (very close to the camera line) would make the bolt fly backwards.
-        if (Vector3.Dot(point - muzzle.position, forward) < 0.25f) { point = origin + forward * maxAimDistance; onTarget = false; }
-        AimPoint = point;
+        // The camera looks past the shoulder, so its ray and the muzzle are over half a metre apart. A trunk or branch
+        // right in front would be a point beside or above the muzzle, and the arm would fold up towards it. Such near
+        // points move out along the view ray instead: the gun keeps pointing where the player looks, and the bolt still
+        // hits the trunk if it is in the way.
+        float muzzleDepth = Vector3.Dot(muzzle.position - origin, forward);
+        distance = Mathf.Max(distance, muzzleDepth + (onTarget ? minTargetAim : minSceneryAim));
+        float nearness = 1f / distance;
+        aimNearness = onTarget || aimNearness <= 0f ? nearness : Mathf.Lerp(aimNearness, nearness, 1f - Mathf.Exp(-18f * dt));
+        AimPoint = origin + forward * (1f / aimNearness);
         AimOnTarget = onTarget;
     }
 

@@ -232,6 +232,7 @@ public class StoryIntroDirector : MonoBehaviour
         {
             if (s == null || s.transform.IsChildOf(transform)) continue;
             if (!s.loop || !(s.isPlaying || s.playOnAwake)) continue;
+            if (s.GetComponentInParent<MusicPlayer>() != null) continue; // waits for the story by itself
             duckedSources.Add(s);
             duckedVolumes.Add(s.volume);
             s.volume = 0f;

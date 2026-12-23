@@ -74,6 +74,9 @@ public class ChaseFinale : MonoBehaviour
     [Tooltip("The last picture is held this long before the results screen.")]
     [SerializeField, Range(0f, 4f)] private float endHold = 1.4f;
 
+    [Tooltip("Fade to black before the ending screen (s).")]
+    [SerializeField, Range(0.1f, 4f)] private float fadeTime = 1.2f;
+
     [Header("Akira slide")]
     [SerializeField, Range(0.5f, 5f)] private float slideTime = 2.1f;
     [SerializeField, Range(10f, 60f)] private float slideDistance = 27f;
@@ -105,6 +108,7 @@ public class ChaseFinale : MonoBehaviour
     private AudioSource sound;
     private Camera cam;
     private RectTransform barTop, barBottom;
+    private Image fade;
     private float bars;
     private float shotTime;
     private float bikeAbs, bikeX, speed;
@@ -452,6 +456,24 @@ public class ChaseFinale : MonoBehaviour
         CurrentShot = Shot.Done;
         if (!Application.isPlaying) return;
         Time.timeScale = 1f;
+        StartCoroutine(FadeAndComplete());
+    }
+
+    /// <summary>Fades picture and scene sounds out, then shows the ending screen over black (it is a menu, above this fade).</summary>
+    private System.Collections.IEnumerator FadeAndComplete()
+    {
+        var loops = new System.Collections.Generic.List<(AudioSource source, float volume)>();
+        foreach (var s in FindObjectsByType<AudioSource>(FindObjectsInactive.Exclude))
+            if (s.loop && s.isPlaying && s.gameObject.scene == gameObject.scene) loops.Add((s, s.volume)); // not the music: it handles menus itself
+        for (float t = 0f; t < fadeTime; t += Time.unscaledDeltaTime)
+        {
+            float k = t / fadeTime;
+            if (fade != null) fade.color = new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, k));
+            foreach (var (source, volume) in loops) if (source != null) source.volume = volume * (1f - k);
+            yield return null;
+        }
+        if (fade != null) fade.color = Color.black;
+        foreach (var (source, _) in loops) if (source != null) source.Stop();
         if (game != null) game.CompleteLevel();
     }
 
@@ -808,6 +830,11 @@ public class ChaseFinale : MonoBehaviour
         canvas.sortingOrder = 150; // over the HUD and touch controls, under the menus (200)
         barTop = Bar(go.transform, "Top");
         barBottom = Bar(go.transform, "Bottom");
+        var cover = Bar(go.transform, "Fade");
+        cover.anchorMin = Vector2.zero; cover.anchorMax = Vector2.one;
+        cover.offsetMin = cover.offsetMax = Vector2.zero;
+        fade = cover.GetComponent<Image>();
+        fade.color = Color.clear;
         SetBars(0f);
     }
 

@@ -15,7 +15,7 @@ public abstract class Health : MonoBehaviour, IDamageable, IHealth
     [SerializeField, Min(1f)] private float maxHealth = 100f;
 
     [Header("Invincibility Frames")]
-    [Tooltip("Seconds of invulnerability after taking damage. Any damage during this window is ignored.")]
+    [Tooltip("Seconds of invulnerability after taking damage. Damage during this window is ignored, except falling into a pit or water.")]
     [SerializeField, Range(0f, 5f)] private float iFrameDuration = 1.0f;
 
     [Header("Events (for UI, audio, game-over, respawn...)")]
@@ -58,7 +58,7 @@ public abstract class Health : MonoBehaviour, IDamageable, IHealth
 
     public bool TakeDamage(DamageInfo damage)
     {
-        if (isDead || isInvulnerable || damage.Amount <= 0f) return false;
+        if (isDead || (isInvulnerable && !damage.Environmental) || damage.Amount <= 0f) return false;
 
         currentHealth = Mathf.Max(0f, currentHealth - damage.Amount);
         Damaged?.Invoke(damage, currentHealth);
@@ -69,7 +69,8 @@ public abstract class Health : MonoBehaviour, IDamageable, IHealth
             return true;
         }
 
-        if (iFrameDuration > 0f) SetInvulnerable(true, iFrameDuration);
+        // A longer protection already running (just respawned) is not cut short by a fall.
+        if (iFrameDuration > 0f) SetInvulnerable(true, Mathf.Max(iFrameDuration, invulnerableTimeLeft));
         return true;
     }
 

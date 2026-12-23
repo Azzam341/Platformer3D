@@ -32,6 +32,13 @@ public class BikeCamera : MonoBehaviour
     [Header("Speed")]
     [SerializeField] private Vector2 fieldOfView = new Vector2(62f, 76f);
     [SerializeField, Range(5f, 50f)] private float topSpeed = 36f;
+    [Tooltip("Extra field of view while boosting, and pulled in while braking (degrees).")]
+    [SerializeField, Range(0f, 20f)] private float boostFieldOfView = 7f;
+    [SerializeField, Range(0f, 20f)] private float brakeFieldOfView = 4f;
+    [Header("Caught")]
+    [Tooltip("Where the camera swings to while the giant holds the bike (x is mirrored to the clearer side).")]
+    [SerializeField] private Vector3 caughtOffset = new Vector3(4.8f, 2.4f, 3.6f);
+    [SerializeField, Range(0.1f, 3f)] private float caughtSwing = 0.7f;
     [Header("Shake")]
     [SerializeField, Range(0f, 1f)] private float shakeScale = 1f;
 
@@ -49,6 +56,19 @@ public class BikeCamera : MonoBehaviour
     [SerializeField, Range(3f, 10f)] private float settleSideLimit = 6f;
 
     public Camera Camera => cam;
+
+    private float feel;        // eased boost (+) / brake (-) field of view
+    private bool caught;
+    private float caughtTime, caughtSide;
+
+    /// <summary>The giant has the bike: swing round to a close view of the two.</summary>
+    public void ShowCatch()
+    {
+        if (caught || bike == null) return;
+        caught = true;
+        caughtTime = 0f;
+        caughtSide = bike.transform.position.x > 0f ? -1f : 1f;
+    }
 
     private void Awake()
     {
@@ -135,6 +155,22 @@ public class BikeCamera : MonoBehaviour
             rot = Quaternion.LookRotation(aim - pos, Vector3.up) * Quaternion.Euler(0f, 0f, roll * e);
             if (heroFov > 0f) fov = Mathf.Lerp(heroFov, fov, e);
             if (k >= 1f) settling = false;
+        }
+
+        feel = Mathf.Lerp(feel, bike.Boosting ? boostFieldOfView : -brakeFieldOfView * bike.BrakeAmount, 1f - Mathf.Exp(-dt * 4f));
+        fov += feel;
+        if (caught)
+        {
+            caughtTime += dt;
+            float e = Mathf.SmoothStep(0f, 1f, caughtTime / caughtSwing);
+            // Round the side of the bike: out to the side first, then forward, never through the giant behind it.
+            Vector3 side = b + new Vector3(caughtOffset.x * caughtSide, 0f, 0f);
+            side.x = Mathf.Clamp(side.x, -settleSideLimit, settleSideLimit);
+            side.y = caughtOffset.y;
+            side.z = b.z + Mathf.Lerp(offset.z * 0.4f, caughtOffset.z, e);
+            pos = Vector3.Lerp(pos, side, e);
+            rot = Quaternion.Slerp(rot, Quaternion.LookRotation(b + new Vector3(0f, 1.7f, -1.4f) - pos, Vector3.up), e);
+            fov = Mathf.Lerp(fov, 58f, e);
         }
 
         if (shakeLeft > 0f)
