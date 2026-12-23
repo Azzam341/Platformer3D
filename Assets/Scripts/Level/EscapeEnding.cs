@@ -69,7 +69,11 @@ public class EscapeEnding : MonoBehaviour
         }
     }
 
-    private void OnTriggerEnter(Collider other)
+    private void OnTriggerEnter(Collider other) => TryEscape(other);
+    // Stay as well as Enter: if the exit was locked on entry, standing in it after the last kill still counts.
+    private void OnTriggerStay(Collider other) => TryEscape(other);
+
+    private void TryEscape(Collider other)
     {
         if (started || game == null || game.State != GameState.Playing) return;
         var player = other.GetComponentInParent<PlayerController>();

@@ -47,12 +47,12 @@ public class DamageSource : MonoBehaviour
     private void OnDisable() => nextAllowedHit.Clear();
 
     // ---- Contact detection (trigger or solid collider) ----
-    private void OnTriggerEnter(Collider other) => TryContact(other, other.ClosestPoint(transform.position));
-    private void OnTriggerStay(Collider other) => TryContact(other, other.ClosestPoint(transform.position));
-    private void OnCollisionEnter(Collision c) => TryContact(c.collider, c.GetContact(0).point);
-    private void OnCollisionStay(Collision c) => TryContact(c.collider, c.GetContact(0).point);
+    private void OnTriggerEnter(Collider other) => TryContact(other);
+    private void OnTriggerStay(Collider other) => TryContact(other);
+    private void OnCollisionEnter(Collision c) => TryContact(c.collider, c);
+    private void OnCollisionStay(Collision c) => TryContact(c.collider, c);
 
-    private void TryContact(Collider other, Vector3 point)
+    private void TryContact(Collider other, Collision collision = null)
     {
         if (mode != Mode.Contact) return;
         IDamageable target = FindTarget(other);
@@ -61,6 +61,8 @@ public class DamageSource : MonoBehaviour
         float now = Time.time;
         if (nextAllowedHit.TryGetValue(target, out float next) && now < next) return;
 
+        // Only for a real hit: ClosestPoint logs a warning for every non-convex MeshCollider (scenery) touched.
+        Vector3 point = collision != null ? collision.GetContact(0).point : other.ClosestPoint(transform.position);
         DealDamage(target, point);
         // Interval applies whether or not the hit landed, so contact can't retry every frame.
         nextAllowedHit[target] = now + contactInterval;

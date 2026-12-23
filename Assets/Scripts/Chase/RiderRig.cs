@@ -26,6 +26,10 @@ public class RiderRig : MonoBehaviour
     public float Lean { get; set; }
     /// <summary>0 (seated) .. 1 (tucked, in the air).</summary>
     public float Tuck { get; set; }
+    /// <summary>0 = right foot on its peg .. 1 = at <see cref="RightFootPoint"/> (skimming the road in the ending's slide).</summary>
+    public float RightFootDown { get; set; }
+    /// <summary>World point the right foot reaches for.</summary>
+    public Vector3 RightFootPoint { get; set; }
 
     private Transform spine, spine1, spine2, neck, head;
     private Transform armL, foreArmL, handL, armR, foreArmR, handR;
@@ -84,6 +88,10 @@ public class RiderRig : MonoBehaviour
         if (gripLeft != null) TwoBoneIK.Solve(armL, foreArmL, handL, gripLeft.position, -u * 0.5f - r * 0.6f - f * 0.3f);
         if (gripRight != null) TwoBoneIK.Solve(armR, foreArmR, handR, gripRight.position, -u * 0.5f + r * 0.6f - f * 0.3f);
         if (pegLeft != null) TwoBoneIK.Solve(upLegL, legL, footL, pegLeft.position, f + u * 0.3f - r * 0.3f);
-        if (pegRight != null) TwoBoneIK.Solve(upLegR, legR, footR, pegRight.position, f + u * 0.3f + r * 0.3f);
+        if (pegRight != null)
+        {
+            Vector3 foot = RightFootDown > 0f ? Vector3.Lerp(pegRight.position, RightFootPoint, RightFootDown) : pegRight.position;
+            TwoBoneIK.Solve(upLegR, legR, footR, foot, f + u * 0.3f + r * 0.3f);
+        }
     }
 }

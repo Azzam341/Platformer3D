@@ -748,8 +748,8 @@ public static class TitleScreenBuilder
         {
             new[] { ("Move", "W A S D / Arrows"), ("Camera", "Mouse"), ("Jump", "Space"), ("Hover", "Hold Space mid-jump"), ("Sprint", "Left Shift"),
                     ("Attack / Shoot", "Left Mouse / J"), ("Switch weapon", "Right Mouse"), ("Pause", "Esc") },
-            new[] { ("Move", "Left stick / D-pad"), ("Camera", "Right stick"), ("Jump", "A"), ("Hover", "Hold A mid-jump"), ("Sprint", "Left stick click"),
-                    ("Attack / Shoot", "X"), ("Switch weapon", "Y"), ("Pause", "Start"), ("Back", "B (in menus)") },
+            new[] { ("Move", "Left stick / D-pad"), ("Camera", "Right stick"), ("Jump", "A"), ("Hover", "Hold A mid-jump"), ("Sprint", "Left stick click / LT"),
+                    ("Attack / Shoot", "X / RT / RB"), ("Switch weapon", "Y / LB"), ("Reset camera", "Right stick click"), ("Pause", "Start / Select"), ("Back", "B (in menus)") },
             new[] { ("Move", "Left joystick"), ("Camera", "Drag on the right side"), ("Jump", "Jump button"), ("Hover", "Hold Jump mid-jump"), ("Sprint", "Sprint button"),
                     ("Attack / Shoot", "Attack button"), ("Switch weapon", "MODE button"), ("Pause", "II button (top left)") },
         };

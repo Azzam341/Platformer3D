@@ -5355,7 +5355,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Outrun the giant down the endless forest road.
+  m_text: Outrun the giant down the forest road.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -28799,17 +28799,20 @@ MonoBehaviour:
     <color=#8FB1C6>Hover</color><pos=42%>Hold
     A mid-jump
 
-    <color=#8FB1C6>Sprint</color><pos=42%>Left stick click
+    <color=#8FB1C6>Sprint</color><pos=42%>Left stick click / LT
 
     <color=#8FB1C6>Attack
-    / Shoot</color><pos=42%>X
+    / Shoot</color><pos=42%>X / RT / RB
 
     <color=#8FB1C6>Switch weapon</color><pos=42%>Y
+    / LB
+
+    <color=#8FB1C6>Reset camera</color><pos=42%>Right stick click
 
     <color=#8FB1C6>Pause</color><pos=42%>Start
+    / Select
 
-    <color=#8FB1C6>Back</color><pos=42%>B
-    (in menus)'
+    <color=#8FB1C6>Back</color><pos=42%>B (in menus)'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

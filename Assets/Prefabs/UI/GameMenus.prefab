@@ -458,22 +458,22 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '<color=#9FB3C8>Move</color><pos=34%>Left joystick
+  m_text: '<color=#9FB3C8>Move</color><pos=44%>Left joystick
 
-    <color=#9FB3C8>Camera</color><pos=34%>Drag
+    <color=#9FB3C8>Camera</color><pos=44%>Drag
     on the right side
 
-    <color=#9FB3C8>Jump</color><pos=34%>Jump button
+    <color=#9FB3C8>Jump</color><pos=44%>Jump button
 
-    <color=#9FB3C8>Hover</color><pos=34%>Hold
+    <color=#9FB3C8>Hover</color><pos=44%>Hold
     Jump mid-jump
 
-    <color=#9FB3C8>Sprint</color><pos=34%>Sprint button
+    <color=#9FB3C8>Sprint</color><pos=44%>Sprint button
 
-    <color=#9FB3C8>Attack</color><pos=34%>Attack
+    <color=#9FB3C8>Attack</color><pos=44%>Attack
     button
 
-    <color=#9FB3C8>Pause</color><pos=34%>II button (top left)'
+    <color=#9FB3C8>Pause</color><pos=44%>II button (top left)'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -4563,24 +4563,30 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '<color=#9FB3C8>Move</color><pos=34%>Left stick / D-pad
+  m_text: '<color=#9FB3C8>Move</color><pos=44%>Left stick / D-pad
 
-    <color=#9FB3C8>Camera</color><pos=34%>Right
+    <color=#9FB3C8>Camera</color><pos=44%>Right
     stick
 
-    <color=#9FB3C8>Jump</color><pos=34%>A
+    <color=#9FB3C8>Jump</color><pos=44%>A
 
-    <color=#9FB3C8>Hover</color><pos=34%>Hold
+    <color=#9FB3C8>Hover</color><pos=44%>Hold
     A mid-jump
 
-    <color=#9FB3C8>Sprint</color><pos=34%>Left stick click
+    <color=#9FB3C8>Sprint</color><pos=44%>Left stick click / LT
 
-    <color=#9FB3C8>Attack</color><pos=34%>X
+    <color=#9FB3C8>Attack</color><pos=44%>X
+    / RT / RB
 
-    <color=#9FB3C8>Pause</color><pos=34%>Start
+    <color=#9FB3C8>Switch weapon</color><pos=44%>Y / LB
 
-    <color=#9FB3C8>Back</color><pos=34%>B
-    (in menus)'
+    <color=#9FB3C8>Reset
+    camera</color><pos=44%>Right stick click
+
+    <color=#9FB3C8>Pause</color><pos=44%>Start
+    / Select
+
+    <color=#9FB3C8>Back</color><pos=44%>B (in menus)'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -5002,21 +5008,21 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '<color=#9FB3C8>Move</color><pos=34%>W A S D / Arrows
+  m_text: '<color=#9FB3C8>Move</color><pos=44%>W A S D / Arrows
 
-    <color=#9FB3C8>Camera</color><pos=34%>Mouse
+    <color=#9FB3C8>Camera</color><pos=44%>Mouse
 
-    <color=#9FB3C8>Jump</color><pos=34%>Space
+    <color=#9FB3C8>Jump</color><pos=44%>Space
 
-    <color=#9FB3C8>Hover</color><pos=34%>Hold
+    <color=#9FB3C8>Hover</color><pos=44%>Hold
     Space mid-jump
 
-    <color=#9FB3C8>Sprint</color><pos=34%>Left Shift
+    <color=#9FB3C8>Sprint</color><pos=44%>Left Shift
 
-    <color=#9FB3C8>Attack</color><pos=34%>Left
+    <color=#9FB3C8>Attack</color><pos=44%>Left
     Mouse / J
 
-    <color=#9FB3C8>Pause</color><pos=34%>Esc'
+    <color=#9FB3C8>Pause</color><pos=44%>Esc'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

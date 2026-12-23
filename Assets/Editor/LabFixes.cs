@@ -14,6 +14,15 @@ using UnityEngine;
 /// Re-runnable: the Pickups group is rebuilt and colliders are only added once. Saves the scene.
 /// A lab rebuild with SciFiFacilityBuilder keeps the solid pillars (its Pillar() adds the same collider) but drops
 /// the pickups: run this again afterwards.
+///
+/// 2026-12-24, second menu item (own step, leaves pillars and pickups alone): closes the open recesses of the
+/// Wall_Up_01_Long walls with invisible colliders (they have no floor: the player could walk in and fall out of the level)
+/// and lets the WorldSafetyNet return the player to the current checkpoint. SciFiFacilityBuilder calls the same two
+/// methods, so a lab rebuild keeps both.
+///
+/// 2026-12-24, owner: walkers could go inside the raised platforms. Those standing on a floor were open tables with a 1 cm
+/// thick top collider, so <see cref="SolidPlatforms"/> closes them into solid blocks (also called by SciFiFacilityBuilder).
+/// More health pickups as well, so there is one about every 15-30 m from room 2 on.
 /// </summary>
 public static class LabFixes
 {
@@ -22,17 +31,28 @@ public static class LabFixes
     /// <summary>Health pickup spots (x, z): the floor height is found by a ray from above.</summary>
     private static readonly (string name, float x, float z)[] HealthSpots =
     {
+        ("Health_Room2_Exit", -12f, 67f),
+        ("Health_Room3_Exit", -12f, 101f),
         ("Health_Room4_Exit", 12f, 133f),
+        ("Health_Room5_Start", -12f, 151f),
         ("Health_Room5_North", -12f, 176f),
         ("Health_Arena1_SW", -14f, 200f),
         ("Health_Arena1_NE", 12f, 221f),
+        ("Health_Room7_Start", -12f, 237f),
+        ("Health_Room7_Island", 12f, 254f),
         ("Health_Room7_Exit", 12f, 273f),
         ("Health_Arena2_SW", -18f, 289f),
         ("Health_Arena2_NE", 18f, 319f),
         ("Health_Escape", -11f, 338f),
     };
 
-    [MenuItem("Platformer3D/Fixes/Lab: Solid Pillars + Health Pickups (saves SciFiFacility)")]
+    /// <summary>Raised platforms that stand on a floor (not over a pit): name and the height of that floor.</summary>
+    private static readonly (string name, float floor)[] FloorPlatforms =
+    {
+        ("R5_RaisedBlock_W", 0f), ("R5_RaisedBlock_E", 0f), ("R7_Island_Block", 3f), ("R8_Platform_W", 0f), ("R8_Platform_E", 0f),
+    };
+
+    [MenuItem("Platformer3D/Fixes/Lab: Solid Pillars + Platforms + Health Pickups (saves SciFiFacility)")]
     public static void Menu() => Debug.Log(Apply());
 
     public static string Apply()
@@ -43,12 +63,72 @@ public static class LabFixes
         string previous = active.path;
         var scene = active.path == LabPath ? active : EditorSceneManager.OpenScene(LabPath, OpenSceneMode.Single);
         sb.Append(SolidPillars());
+        sb.Append(SolidPlatforms());
         sb.Append(PlaceHealthPickups());
         EditorSceneManager.MarkSceneDirty(scene);
         bool saved = EditorSceneManager.SaveScene(scene);
         sb.AppendLine($"  saved={saved}");
         if (!string.IsNullOrEmpty(previous) && previous != LabPath) EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
         return sb.ToString();
+    }
+
+    [MenuItem("Platformer3D/Fixes/Lab: Close Wall Recesses + Safety Net (saves SciFiFacility)")]
+    public static void RecessMenu() => Debug.Log(ApplyRecesses());
+
+    public static string ApplyRecesses()
+    {
+        var sb = new StringBuilder("LabFixes.ApplyRecesses\n");
+        var active = EditorSceneManager.GetActiveScene();
+        if (active.isDirty) return sb.Append("  STOP: the open scene has unsaved changes.").ToString();
+        string previous = active.path;
+        var scene = active.path == LabPath ? active : EditorSceneManager.OpenScene(LabPath, OpenSceneMode.Single);
+        sb.Append(CloseWallRecesses());
+        sb.Append(SafetyNetToCheckpoint());
+        EditorSceneManager.MarkSceneDirty(scene);
+        bool saved = EditorSceneManager.SaveScene(scene);
+        sb.AppendLine($"  saved={saved}");
+        if (!string.IsNullOrEmpty(previous) && previous != LabPath) EditorSceneManager.OpenScene(previous, OpenSceneMode.Single);
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Fills the recess of every Wall_Up_01_Long in the open scene (local x -1.5..0, y 0..4, z 0..6; x 0 = the wall line)
+    /// with an invisible BoxCollider. The group is rebuilt on every run.
+    /// </summary>
+    public static string CloseWallRecesses()
+    {
+        const string wall = "Wall_Up_01_Long", groupName = "WallRecessBlockers";
+        var sb = new StringBuilder();
+        var environment = GameObject.Find("Environment");
+        if (environment == null) return "  STOP recesses: no 'Environment' root in the open scene\n";
+        var old = environment.transform.Find(groupName);
+        if (old != null) Object.DestroyImmediate(old.gameObject);
+        var group = new GameObject(groupName).transform;
+        group.SetParent(environment.transform, false);
+        int count = 0;
+        foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+        {
+            if (!t.name.StartsWith(wall) || t.parent != null && t.parent.name.StartsWith(wall)) continue;
+            var go = new GameObject($"RecessBlocker_{++count:00}");
+            go.transform.SetParent(group, false);
+            go.transform.SetPositionAndRotation(t.position, t.rotation);
+            var box = go.AddComponent<BoxCollider>();
+            box.center = new Vector3(-0.75f, 2f, 3f);
+            box.size = new Vector3(1.5f, 4f, 6f);
+            sb.AppendLine($"    {go.name}: {Path(t)} at {t.position} yaw {t.eulerAngles.y:0}");
+        }
+        return $"  wall recesses: {count} BoxColliders under Environment/{groupName}\n" + sb;
+    }
+
+    /// <summary>The level-wide safety net returns the player to the current checkpoint, not to the level start.</summary>
+    public static string SafetyNetToCheckpoint()
+    {
+        var net = GameObject.Find("WorldSafetyNet");
+        if (net == null || !net.TryGetComponent(out FallRecoveryZone zone)) return "  STOP safety net: no WorldSafetyNet in the open scene\n";
+        var so = new SerializedObject(zone);
+        so.FindProperty("preferCheckpoint").boolValue = true;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return "  WorldSafetyNet: preferCheckpoint = true\n";
     }
 
     /// <summary>Adds a convex MeshCollider (its own mesh) to every Pillar_* piece in the open scene.</summary>
@@ -71,6 +151,57 @@ public static class LabFixes
             }
         }
         return $"  solid pillars: {pieces} pillar pieces, {added} MeshColliders added (convex, own mesh; the kit's thin colliders on the curved face kept)\n" + sb;
+    }
+
+    /// <summary>
+    /// Closes each of <see cref="FloorPlatforms"/> into a solid block: the kit's wall faces (as under room 7's island) on all
+    /// four sides, and one BoxCollider from the floor to the top. The groups are rebuilt on every run.
+    /// </summary>
+    public static string SolidPlatforms()
+    {
+        const string facePath = "Assets/Creepy_Cat/3D Scifi Kit Starter Kit_HD/Prefabs/Walls/Wall_Cube_01_Long.prefab";
+        const float size = 4f, inset = 0.03f; // faces just inside the platform's rim
+        var facePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(facePath);
+        if (facePrefab == null) return $"  STOP platforms: {facePath} is missing\n";
+        var sb = new StringBuilder();
+        int count = 0;
+        foreach (var (name, floor) in FloorPlatforms)
+        {
+            var platform = GameObject.Find(name);
+            if (platform == null) { sb.AppendLine($"    SKIPPED {name}: not in the open scene"); continue; }
+            var parent = platform.transform.parent;
+            var old = parent.Find(name + "_Solid");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+
+            Vector3 corner = platform.transform.position; // south-west corner at the top
+            float height = corner.y - floor;
+            var block = new GameObject(name + "_Solid").transform;
+            block.SetParent(parent, false);
+            block.position = new Vector3(corner.x, floor, corner.z);
+            var box = block.gameObject.AddComponent<BoxCollider>();
+            box.center = new Vector3(size / 2f, height / 2f, size / 2f);
+            box.size = new Vector3(size, height, size);
+
+            float a = inset, b = size - inset;
+            var scale = new Vector3(1f, height / 4f, (b - a) / 6f);
+            Face("Face_S", new Vector3(a, 0f, a), 90f);
+            Face("Face_N", new Vector3(b, 0f, b), 270f);
+            Face("Face_W", new Vector3(a, 0f, b), 180f);
+            Face("Face_E", new Vector3(b, 0f, a), 0f);
+            foreach (var t in block.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);
+            count++;
+            sb.AppendLine($"    {Path(block)} at {block.position}: BoxCollider {box.size}, 4 faces Wall_Cube_01_Long scale {scale}");
+
+            void Face(string faceName, Vector3 local, float yaw)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(facePrefab, block);
+                go.name = faceName;
+                go.transform.SetLocalPositionAndRotation(local, Quaternion.Euler(0f, yaw, 0f));
+                go.transform.localScale = scale;
+            }
+        }
+        return $"  solid platforms: {count} of {FloorPlatforms.Length}\n" + sb;
     }
 
     public static string PlaceHealthPickups()

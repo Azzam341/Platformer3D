@@ -171,8 +171,9 @@ public static class GameFlowBuilder
         MakeControlsColumn(columns.transform, "Gamepad", "GAMEPAD", new[]
         {
             ("Move", "Left stick / D-pad"), ("Camera", "Right stick"), ("Jump", "A"),
-            ("Hover", "Hold A mid-jump"), ("Sprint", "Left stick click"),
-            ("Attack", "X"), ("Pause", "Start"), ("Back", "B (in menus)"),
+            ("Hover", "Hold A mid-jump"), ("Sprint", "Left stick click / LT"),
+            ("Attack", "X / RT / RB"), ("Switch weapon", "Y / LB"), ("Reset camera", "Right stick click"),
+            ("Pause", "Start / Select"), ("Back", "B (in menus)"),
         });
         MakeControlsColumn(columns.transform, "Touch", "TOUCH", new[]
         {
@@ -269,7 +270,7 @@ public static class GameFlowBuilder
         MakeText(column.transform, "Heading", heading, 30f, FontStyles.Bold, TextAlignmentOptions.TopLeft, ButtonHighlight);
         var body = new StringBuilder();
         foreach (var (action, binding) in rows)
-            body.Append("<color=#9FB3C8>").Append(action).Append("</color><pos=34%>").Append(binding).Append('\n');
+            body.Append("<color=#9FB3C8>").Append(action).Append("</color><pos=44%>").Append(binding).Append('\n');
         var text = MakeText(column.transform, "Body", body.ToString().TrimEnd('\n'), 26f, FontStyles.Normal, TextAlignmentOptions.TopLeft, Color.white);
         text.lineSpacing = 18f;
     }

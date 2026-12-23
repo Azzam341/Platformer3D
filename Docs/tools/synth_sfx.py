@@ -944,6 +944,23 @@ def chase_mech_grab():
     boom = thump(n, 90, 35, 0.2) * 1.2
     return finish(clang + crunch + boom, -1, drive=1.3)
 
+def chase_finale_skid():
+    """The ending's sideways slide: tyres screeching, gravel spraying, slowing to a stop."""
+    n = int(2.6 * SR); t = np.arange(n) / SR
+    env = np.clip(t / 0.12, 0, 1) * np.clip((2.35 - t) / 1.5, 0, 1) ** 0.8
+    f = sweep(1150, 520, n) * (1 + 0.025 * np.sin(2 * np.pi * 23 * t) + 0.012 * np.sin(2 * np.pi * 61 * t))
+    screech = osc_saw(f) * 0.35 + osc_saw(f * 1.51) * 0.2 + osc_sine(f * 2.02) * 0.15
+    screech = bandpass(screech, 1500, 0.8) * (0.75 + 0.25 * one_pole_lp(noise(n), 30) * 6)
+    gravel = bandpass(noise(n), sweep(2600, 900, n), 0.8) * 0.5 + crackle(n, sweep(900, 60, n), 0.002) * 0.5
+    return finish(room((screech * 0.7 + gravel) * env, 0.12, 0.03), -2, drive=1.3, fade_out=0.2)
+
+def chase_finale_blast():
+    """The giant blows up at the bottom of the ravine: a deep blast that rolls off the cliffs."""
+    n = int(3.4 * SR)
+    boom = story_explosion()
+    echo = one_pole_lp(_at(boom, n, 0.42), 900) * 0.4 + one_pole_lp(_at(boom, n, 0.95), 500) * 0.25
+    return finish(_at(boom, n, 0.0) + echo, -0.5, drive=1.2, fade_out=0.5)
+
 def chapter02_sounds():
     return [
         ("story2_tap", ch2_tap()),
@@ -1002,6 +1019,10 @@ if __name__ == "__main__":
         sys.exit(0)
     if len(sys.argv) > 2 and sys.argv[2] == "chase":
         for name, x in chase_sounds(): write(out, name, x)
+        sys.exit(0)
+    if len(sys.argv) > 2 and sys.argv[2] == "finale":
+        write(out, "chase_finale_skid", chase_finale_skid())
+        write(out, "chase_finale_blast", chase_finale_blast())
         sys.exit(0)
     if len(sys.argv) > 2 and sys.argv[2] == "pickups":
         write(out, "gun_overheat", gun_overheat())

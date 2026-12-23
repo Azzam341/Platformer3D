@@ -1499,6 +1499,7 @@ public static partial class ForestEscapeBuilder
         FallZone(parent, "Pool_Water_North", new Vector3(0f, 3.8f, 429f), new Vector3(30f, 2f, 14f), pn, 10f);
         FallZone(parent, "HollowStream_Water", new Vector3(0f, 4.9f, 624f), new Vector3(60f, 2f, 9f), hs, 10f);
         FallZone(parent, "WorldSafetyNet", new Vector3(0f, -45f, 380f), new Vector3(400f, 10f, 1000f), start, 0f);
+        report.Append(LabFixes.SafetyNetToCheckpoint());
 
         var skulls = new (string n, Vector3 p)[]
         {

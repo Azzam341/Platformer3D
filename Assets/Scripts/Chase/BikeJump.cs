@@ -83,6 +83,20 @@ public class BikeJump : MonoBehaviour
         return Height;
     }
 
+    /// <summary>
+    /// Sets the vertical motion from outside (<see cref="ChaseFinale"/>), raising the same take-off and landing events, so
+    /// the sounds, hover trails, suspension and rider react as in a normal jump.
+    /// </summary>
+    public void Drive(float height, float verticalSpeed, bool grounded)
+    {
+        bool was = Grounded;
+        Height = height;
+        Grounded = grounded;
+        VerticalSpeed = grounded ? 0f : verticalSpeed;
+        if (was && !grounded) Jumped?.Invoke();
+        else if (!was && grounded) Landed?.Invoke(Mathf.Max(0f, -verticalSpeed));
+    }
+
     /// <summary>Puts the bike back on the ground at <paramref name="y"/> (respawn after a fall).</summary>
     public void ResetToGround(float y)
     {

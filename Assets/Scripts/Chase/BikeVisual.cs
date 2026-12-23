@@ -30,6 +30,14 @@ public class BikeVisual : MonoBehaviour
     [SerializeField, Range(0f, 0.4f)] private float landingDip = 0.16f;
     [SerializeField, Range(1f, 30f)] private float suspensionStiffness = 16f;
 
+    /// <summary>
+    /// While set, the bike takes exactly this pose (local Euler angles of the lean pivot) instead of the steering's: the
+    /// ending's jump and slide (<see cref="ChaseFinale"/>). Wheels, suspension and the rider keep working.
+    /// </summary>
+    public Vector3? CinematicPose { get; set; }
+    /// <summary>Brakes locked (the slide): the wheels stand still at their modelled angle.</summary>
+    public bool WheelsLocked { get; set; }
+
     private float lean, leanVel, pitch, pitchVel;
     private float compression, compressionVel;
     private float wobble;
@@ -64,7 +72,12 @@ public class BikeVisual : MonoBehaviour
 
     private void LateUpdate()
     {
-        float dt = Time.deltaTime;
+        Tick(Time.deltaTime);
+    }
+
+    /// <summary>Updates the look for one frame (public for the editor's cutscene preview).</summary>
+    public void Tick(float dt)
+    {
         if (dt <= 0f || bike == null || leanPivot == null) return;
 
         float steer = bike.MaxSteerSpeed > 0f ? bike.SteerVelocity / bike.MaxSteerSpeed : 0f;
@@ -93,9 +106,15 @@ public class BikeVisual : MonoBehaviour
 
         leanPivot.localPosition = new Vector3(0f, compression, 0f);
         leanPivot.localRotation = Quaternion.Euler(-pitch, yaw, roll);
+        if (CinematicPose.HasValue)
+        {
+            leanPivot.localRotation = Quaternion.Euler(CinematicPose.Value);
+            lean = Mathf.Clamp(CinematicPose.Value.z, -maxLean, maxLean);
+            leanVel = 0f;
+        }
 
         wheelAngle += bike.Speed / Mathf.Max(0.05f, wheelRadius) * Mathf.Rad2Deg * dt;
-        wheelAngle = Mathf.Repeat(wheelAngle, 360f);
+        wheelAngle = WheelsLocked ? 0f : Mathf.Repeat(wheelAngle, 360f);
         // The model faces -Z inside the bike (imported that way), so rolling forward is a negative turn about its X.
         if (frontWheel != null) frontWheel.localRotation = Quaternion.Euler(-wheelAngle, 0f, 0f);
         if (rearWheel != null) rearWheel.localRotation = Quaternion.Euler(-wheelAngle, 0f, 0f);

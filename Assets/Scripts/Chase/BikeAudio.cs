@@ -65,6 +65,8 @@ public class BikeAudio : MonoBehaviour
         engine.pitch = Mathf.Lerp(enginePitch.x, enginePitch.y, k) + rev * 0.18f + (bike.Jump.Airborne ? 0.12f : 0f);
         float vol = Mathf.Lerp(engineVolume.x, engineVolume.y, k);
         if (bike.CurrentMode == BikeController.Mode.Crashed) vol = Mathf.MoveTowards(engine.volume, 0f, Time.deltaTime * 0.6f);
+        // The ending: the engine dies away as the slide stops (the results screen follows).
+        else if (bike.CurrentMode == BikeController.Mode.Cinematic) vol *= Mathf.Clamp01(bike.Speed / 8f);
         engine.volume = vol;
         if (!engine.isPlaying && engine.clip != null) engine.Play();
     }

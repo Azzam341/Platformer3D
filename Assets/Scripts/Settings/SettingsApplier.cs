@@ -179,6 +179,8 @@ public class SettingsApplier : MonoBehaviour
                 rig.DistanceScale = CameraDistance[Mathf.Clamp(d.cameraDistance, 0, CameraDistance.Length - 1)];
                 rig.UserShakeScale = Mathf.Clamp01(d.cameraShake);
             }
+            var bikeCamera = cam.GetComponent<BikeCamera>();
+            if (bikeCamera != null) bikeCamera.ShakeScale = d.cameraShake;
         }
 
         foreach (var input in FindObjectsByType<PlayerInputHandler>())

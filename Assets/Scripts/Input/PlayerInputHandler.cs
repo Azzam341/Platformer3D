@@ -93,6 +93,8 @@ public class PlayerInputHandler : MonoBehaviour
     /// gamepad Y (North) or the touch MODE button.
     /// </summary>
     public bool SwitchModePressed { get; private set; }
+    /// <summary>True only on the frame the camera should go back behind the player (right stick click).</summary>
+    public bool RecenterCameraPressed { get; private set; }
     /// <summary>
     /// True only on the frame a pause input went down: Escape (also the Android back button), gamepad Start,
     /// joystick Start or the touch pause button. Read every frame, even while dead or paused.
@@ -120,6 +122,7 @@ public class PlayerInputHandler : MonoBehaviour
     private InputAction attackMouseAction; // only counts while the cursor is locked (PC)
     private InputAction switchModeAction;      // gamepad
     private InputAction switchModeMouseAction; // only counts while the cursor is locked (PC)
+    private InputAction recenterCameraAction; // gamepad / joystick
     private InputAction pauseAction;
     private InputAction menuBackAction;
     private InputAction relockCursorAction;
@@ -196,8 +199,8 @@ public class PlayerInputHandler : MonoBehaviour
             .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
         moveAction.AddBinding("<Gamepad>/leftStick");
         moveAction.AddBinding("<Gamepad>/dpad");
-        // Joystick = generic HID / SDL devices that Unity does not map as a Gamepad (for example the
-        // GameSir Nova Lite over Bluetooth). Bindings to controls a device lacks simply never resolve.
+        // Joystick = the few generic HID / SDL devices left that neither Unity nor HidGamepadProfiles turns into a
+        // Gamepad. Bindings to controls a device lacks never resolve.
         moveAction.AddBinding("<Joystick>/stick", processors: "stickDeadzone(min=0.2,max=0.925)");
         moveAction.AddBinding("<Joystick>/hat");
 
@@ -219,8 +222,8 @@ public class PlayerInputHandler : MonoBehaviour
             .With("Left", "<Joystick>/z", processors: "invert,clamp(min=0,max=1)")
             .With("Right", "<Joystick>/z", processors: "clamp(min=0,max=1)");
 
-        // HID gamepad buttons (Android HID convention, not yet confirmed on the owner's pad):
-        // trigger = A, button2 = B, button4 = X (left face), button12 = Start, button14 = L3.
+        // HID gamepad buttons (Android HID convention): trigger = A, button2 = B, button4 = X (left face),
+        // button5 = Y, button9 = L2, button10 = R2, button12 = Start, button14 = L3, button15 = R3.
         jumpAction = new InputAction("Jump", InputActionType.Button, "<Keyboard>/space");
         jumpAction.AddBinding("<Gamepad>/buttonSouth");
         jumpAction.AddBinding("<Joystick>/trigger");
@@ -228,18 +231,28 @@ public class PlayerInputHandler : MonoBehaviour
         // Separate actions so keyboard and controller can each be hold or toggle.
         sprintKeyAction = new InputAction("SprintKey", InputActionType.Button, "<Keyboard>/leftShift");
         sprintPadAction = new InputAction("SprintPad", InputActionType.Button, "<Gamepad>/leftStickPress");
+        sprintPadAction.AddBinding("<Gamepad>/leftTrigger");
         sprintPadAction.AddBinding("<Joystick>/button14");
+        sprintPadAction.AddBinding("<Joystick>/button9");
 
         attackAction = new InputAction("Attack", InputActionType.Button, "<Keyboard>/j");
         attackAction.AddBinding("<Gamepad>/buttonWest");
+        attackAction.AddBinding("<Gamepad>/rightTrigger");
+        attackAction.AddBinding("<Gamepad>/rightShoulder");
         attackAction.AddBinding("<Joystick>/button4");
+        attackAction.AddBinding("<Joystick>/button10");
         attackMouseAction = new InputAction("AttackMouse", InputActionType.Button, "<Mouse>/leftButton");
         switchModeAction = new InputAction("SwitchMode", InputActionType.Button, "<Gamepad>/buttonNorth");
+        switchModeAction.AddBinding("<Gamepad>/leftShoulder");
+        switchModeAction.AddBinding("<Joystick>/button5");
+        recenterCameraAction = new InputAction("RecenterCamera", InputActionType.Button, "<Gamepad>/rightStickPress");
+        recenterCameraAction.AddBinding("<Joystick>/button15");
         switchModeMouseAction = new InputAction("SwitchModeMouse", InputActionType.Button, "<Mouse>/rightButton");
 
         // Escape also covers the Android back button (it arrives as <Keyboard>/escape).
         pauseAction = new InputAction("Pause", InputActionType.Button, "<Keyboard>/escape");
         pauseAction.AddBinding("<Gamepad>/start");
+        pauseAction.AddBinding("<Gamepad>/select");
         pauseAction.AddBinding("<Joystick>/button12");
         menuBackAction = new InputAction("MenuBack", InputActionType.Button, "<Gamepad>/buttonEast");
         menuBackAction.AddBinding("<Joystick>/button2");
@@ -258,6 +271,7 @@ public class PlayerInputHandler : MonoBehaviour
         attackMouseAction.Enable();
         switchModeAction.Enable();
         switchModeMouseAction.Enable();
+        recenterCameraAction.Enable();
         pauseAction.Enable();
         menuBackAction.Enable();
         relockCursorAction.Enable();
@@ -276,6 +290,7 @@ public class PlayerInputHandler : MonoBehaviour
         attackMouseAction.Disable();
         switchModeAction.Disable();
         switchModeMouseAction.Disable();
+        recenterCameraAction.Disable();
         pauseAction.Disable();
         menuBackAction.Disable();
         relockCursorAction.Disable();
@@ -295,6 +310,7 @@ public class PlayerInputHandler : MonoBehaviour
         attackMouseAction?.Dispose();
         switchModeAction?.Dispose();
         switchModeMouseAction?.Dispose();
+        recenterCameraAction?.Dispose();
         pauseAction?.Dispose();
         menuBackAction?.Dispose();
         relockCursorAction?.Dispose();
@@ -415,6 +431,7 @@ public class PlayerInputHandler : MonoBehaviour
         if (!useMobile && cursorWasLocked) switchMode |= switchModeMouseAction.WasPressedThisFrame();
         if (useMobile) switchMode |= mobileInputUI.ConsumeWeaponSwitch();
         SwitchModePressed = switchMode;
+        RecenterCameraPressed = recenterCameraAction.WasPressedThisFrame();
 
         UpdateScheme(useMobile, move, cursorWasLocked);
     }
@@ -489,7 +506,7 @@ public class PlayerInputHandler : MonoBehaviour
     {
         MoveInput = Vector2.zero;
         CameraInput = Vector2.zero;
-        JumpPressed = JumpHeld = JumpReleased = SprintHeld = AttackPressed = AttackHeld = SwitchModePressed = false;
+        JumpPressed = JumpHeld = JumpReleased = SprintHeld = AttackPressed = AttackHeld = SwitchModePressed = RecenterCameraPressed = false;
         // A toggled sprint ends with death, menus and focus loss, like the touch toggle.
         sprintToggledOn = sprintToggleMoved = false;
         sprintToggleStillTime = 0f;

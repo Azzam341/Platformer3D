@@ -17,6 +17,13 @@ public static class LevelSession
     /// </summary>
     public static float Checkpoint { get; private set; }
 
+    /// <summary>Level time when that checkpoint was passed (s), so a resumed run's finishing time is honest.</summary>
+    public static float CheckpointTime { get; private set; }
+    /// <summary>Enemies downed in the run up to that checkpoint.</summary>
+    public static int CheckpointKills { get; private set; }
+    /// <summary>Damage taken in the run up to that checkpoint.</summary>
+    public static float CheckpointDamage { get; private set; }
+
     // Frame in which the current run's scene was entered. Every object of one scene load wakes up in the same frame,
     // and a reload (Retry, Restart) happens in a later frame, so this tells a run's first load from its reloads.
     private static int runStartFrame = -1;
@@ -26,7 +33,7 @@ public static class LevelSession
     {
         SceneName = null;
         Deaths = 0;
-        Checkpoint = 0f;
+        ClearCheckpoint();
         runStartFrame = -1;
     }
 
@@ -36,7 +43,7 @@ public static class LevelSession
         if (SceneName == sceneName) return;
         SceneName = sceneName;
         Deaths = 0;
-        Checkpoint = 0f;
+        ClearCheckpoint();
         runStartFrame = Time.frameCount;
     }
 
@@ -54,10 +61,23 @@ public static class LevelSession
     public static void RecordDeath() => Deaths++;
 
     /// <summary>A chase checkpoint was passed (only ever moves forward).</summary>
-    public static void ReachCheckpoint(float metres) { if (metres > Checkpoint) Checkpoint = metres; }
+    public static void ReachCheckpoint(float metres, float seconds, int kills, float damage)
+    {
+        if (metres <= Checkpoint) return;
+        Checkpoint = metres;
+        CheckpointTime = seconds;
+        CheckpointKills = kills;
+        CheckpointDamage = damage;
+    }
 
     /// <summary>The next reload starts from the beginning (pause menu Restart).</summary>
-    public static void ClearCheckpoint() => Checkpoint = 0f;
+    public static void ClearCheckpoint()
+    {
+        Checkpoint = 0f;
+        CheckpointTime = 0f;
+        CheckpointKills = 0;
+        CheckpointDamage = 0f;
+    }
 
     // Enter Play Mode options may skip the domain reload: never carry a run over from a previous Play session.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

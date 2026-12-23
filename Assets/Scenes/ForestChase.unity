@@ -4199,6 +4199,7 @@ GameObject:
   - component: {fileID: 439656877}
   - component: {fileID: 439656876}
   - component: {fileID: 439656875}
+  - component: {fileID: 439656879}
   m_Layer: 0
   m_Name: ChaseSystems
   m_TagString: Untagged
@@ -4226,6 +4227,7 @@ MonoBehaviour:
   hud: {fileID: 2045637905}
   game: {fileID: 1084193573}
   blaster: {fileID: 616615790}
+  finale: {fileID: 439656879}
   walkerPrefab: {fileID: 1350316929825260954, guid: cff541d4dc36c6b41b3989d486c88ec7, type: 3}
   batPrefab: {fileID: 6349640948729258495, guid: 466657e358519fb4fbb3abefa8bf0a6e, type: 3}
   logFullPrefab: {fileID: 1900675937083030384, guid: 1dea1ac067722af4aaa41e65dfb26737, type: 3}
@@ -4319,6 +4321,58 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &439656879
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 439656874}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3f7d720b1445bb47a47eee8bfeb2b8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChaseFinale
+  bike: {fileID: 1471995344}
+  bikeVisual: {fileID: 1471995350}
+  rider: {fileID: 1084836157}
+  bikeCamera: {fileID: 330585548}
+  pursuer: {fileID: 528638166}
+  track: {fileID: 2098027253}
+  game: {fileID: 1084193573}
+  hideCanvases:
+  - {fileID: 416091904}
+  - {fileID: 2045637903}
+  rampPrefab: {fileID: 1531051830981975120, guid: 3b65558a8b981854383ae9147cbe306e, type: 3}
+  cliffMaterial: {fileID: 2100000, guid: 5ff19da2f7278c14f951bb10ade30da3, type: 2}
+  fireMaterial: {fileID: 2100000, guid: d5d776829a5753c4f8aab4a0ecad58ba, type: 2}
+  smokeMaterial: {fileID: 2100000, guid: a7063aacc0ab49e429c147648cd60b13, type: 2}
+  skidMaterial: {fileID: 2100000, guid: f0343cdf46863b940abbc91fa5123b95, type: 2}
+  trailMaterial: {fileID: 2100000, guid: 267fe240e02f93e4aa2e2507a1aa7933, type: 2}
+  ravineAt: 4900
+  ravineWidth: 46
+  ravineDepth: 26
+  cutsceneLead: 110
+  clearRoad: 200
+  rampLength: 16
+  rampHeight: 3
+  jumpSpeed: 36
+  landingPast: 7
+  flightGravity: 14
+  frontShotTime: 1.5
+  flightTimeScale: 0.38
+  landingTimeScale: 0.55
+  slideTimeScale: 0.6
+  blastHold: 0.5
+  endHold: 1.4
+  slideTime: 2.1
+  slideDistance: 27
+  slideLean: 47
+  stopLean: 24
+  roarClip: {fileID: 8300000, guid: 2a87dafe88065bf4fa786636bf145f15, type: 3}
+  wallHitClip: {fileID: 8300000, guid: e8dae4d25ae00724783a2b4ef28e7c59, type: 3}
+  blastClip: {fileID: 8300000, guid: d5a5de2ad1284ec4392e0bac96246109, type: 3}
+  skidClip: {fileID: 8300000, guid: 617059659bdff634d9c1e0da964c7276, type: 3}
 --- !u!1 &478727489
 GameObject:
   m_ObjectHideFlags: 0

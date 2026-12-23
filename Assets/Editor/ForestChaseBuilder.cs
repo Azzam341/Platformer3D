@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Builds Chapter 02's playable part, "ForestChase": the endless motorcycle chase after the forest's cave
+/// Builds Chapter 02's playable part, "ForestChase": the motorcycle chase after the forest's cave
 /// (2026-12-15). Everything is generated, so the level is reproducible:
 ///   1. Prefabs (Assets/Prefabs/Chase): the Colossus (Quaternius Mike mech, CC0, scaled to twice the robot's height,
 ///      red eye glow, Run / Punch animator), fallen logs (full width and half width), a boulder, the chase walker
@@ -80,6 +80,129 @@ public static class ForestChaseBuilder
 
     [MenuItem("Platformer3D/Chase/4. Checkpoint Gates (prefab + wire into ForestChase, no rebuild)")]
     public static void CheckpointMenu() => Debug.Log(InstallCheckpointGates());
+
+    private const string RampPath = PrefabFolder + "/ChaseFinaleRamp.prefab";
+
+    [MenuItem("Platformer3D/Chase/5. Ending (ramp + ChaseFinale into ForestChase, no rebuild)")]
+    public static void FinaleMenu() => Debug.Log(InstallFinale());
+
+    /// <summary>Adds the ending to the existing ForestChase scene (2026-12-23). A full rebuild (step 2) does the same.</summary>
+    public static string InstallFinale()
+    {
+        var active = EditorSceneManager.GetActiveScene();
+        if (active.isDirty) return "ForestChaseBuilder.InstallFinale: STOP: the open scene has unsaved changes.";
+        report = new StringBuilder("ForestChaseBuilder.InstallFinale\n");
+        var scene = active.path == ScenePath ? active : EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        var director = Object.FindAnyObjectByType<ChaseDirector>(FindObjectsInactive.Include);
+        if (director == null) return report.AppendLine("  STOP: no ChaseDirector in ForestChase").ToString();
+        AddFinale(director);
+        EditorSceneManager.MarkSceneDirty(scene);
+        bool saved = EditorSceneManager.SaveScene(scene);
+        report.AppendLine($"  saved={saved}");
+        return report.ToString();
+    }
+
+    private static Material Blended(string name, Color color, Texture2D texture) => Mat(name, "Universal Render Pipeline/Particles/Unlit", m =>
+    {
+        m.SetColor("_BaseColor", color);
+        m.SetTexture("_BaseMap", texture);
+        m.SetFloat("_Surface", 1f);
+        m.SetFloat("_Blend", 0f);
+        m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+        m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+        m.SetFloat("_ZWrite", 0f);
+        m.SetFloat("_Cull", (float)CullMode.Off);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.renderQueue = (int)RenderQueue.Transparent;
+    });
+
+    /// <summary>The ramp before the ravine: a steel deck on trestles, light strips along its edges and arrows up the middle.</summary>
+    private static void FinaleRampPrefab()
+    {
+        const float length = 16f, height = 3f, width = 7f; // = ChaseFinale.rampLength / rampHeight
+        var frame = AssetDatabase.LoadAssetAtPath<Material>($"{Folder}/CheckpointGate_Frame.mat");
+        var glow = Mat("FinaleRamp_Light", "Universal Render Pipeline/Unlit", m => m.SetColor("_BaseColor", new Color(2.6f, 1.1f, 0.2f)));
+        var deckMat = Lit("FinaleRamp_Deck", new Color(0.3f, 0.31f, 0.33f), 0.35f, 0.35f);
+        var root = new GameObject("ChaseFinaleRamp");
+        var deck = new GameObject("Deck").transform; // its +Z runs up the slope, y 0 = the riding surface
+        deck.SetParent(root.transform, false);
+        deck.localRotation = Quaternion.Euler(-Mathf.Atan2(height, length) * Mathf.Rad2Deg, 0f, 0f);
+        float slope = Mathf.Sqrt(length * length + height * height);
+        GateBox(deck, "Plate", new Vector3(0f, -0.1f, slope * 0.5f), new Vector3(width, 0.2f, slope), deckMat);
+        foreach (float side in new[] { -1f, 1f })
+        {
+            GateBox(deck, "Rail", new Vector3(side * width * 0.5f, 0f, slope * 0.5f), new Vector3(0.25f, 0.5f, slope), frame);
+            GateBox(deck, "Strip", new Vector3(side * (width * 0.5f - 0.18f), 0.27f, slope * 0.5f), new Vector3(0.12f, 0.06f, slope - 0.4f), glow);
+        }
+        for (int i = 0; i < 4; i++)
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var bar = GateBox(deck, "Arrow", new Vector3(side * 0.62f, 0.015f, 3.2f + i * 3.4f), new Vector3(0.28f, 0.03f, 1.8f), glow);
+                bar.transform.localRotation = Quaternion.Euler(0f, -side * 45f, 0f);
+            }
+        for (int i = 1; i <= 4; i++)
+        {
+            float z = i * 4f - 0.35f, top = height * z / length - 0.15f;
+            foreach (float side in new[] { -1f, 1f })
+                GateBox(root.transform, "Leg", new Vector3(side * (width * 0.5f - 0.2f), top * 0.5f, z), new Vector3(0.3f, top, 0.3f), frame);
+            GateBox(root.transform, "Beam", new Vector3(0f, top - 0.15f, z), new Vector3(width - 0.4f, 0.24f, 0.3f), frame);
+        }
+        PrefabUtility.SaveAsPrefabAsset(root, RampPath);
+        Object.DestroyImmediate(root);
+        report.AppendLine($"  {RampPath}: ramp {length} m long, {height} m high, {width} m wide (FinaleRamp_Deck steel, CheckpointGate_Frame rails, legs and beams, FinaleRamp_Light unlit HDR orange edge strips and arrows); no colliders (the cutscene drives the bike)");
+    }
+
+    /// <summary>Puts the ending (<see cref="ChaseFinale"/>) on ChaseSystems and wires it.</summary>
+    private static void AddFinale(ChaseDirector director)
+    {
+        FinaleRampPrefab();
+        var puff = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Creepy_Cat/3D Scifi Kit Starter Kit_HD/Textures/Others/Smoke.png");
+        var smoke = Blended("Finale_Smoke", Color.white, puff);
+        var skid = Blended("Finale_Skid", Color.white, null);
+        AssetDatabase.SaveAssets();
+        if (!director.TryGetComponent(out ChaseFinale finale)) finale = director.gameObject.AddComponent<ChaseFinale>();
+        var bike = Object.FindAnyObjectByType<BikeController>(FindObjectsInactive.Include);
+        var so = new SerializedObject(finale);
+        void Set(string field, Object value)
+        {
+            so.FindProperty(field).objectReferenceValue = value;
+            report.AppendLine($"  ChaseSystems/ChaseFinale.{field} = {(value != null ? value.name : "(NOT FOUND)")}");
+        }
+        Set("bike", bike);
+        Set("bikeVisual", bike.GetComponent<BikeVisual>());
+        Set("rider", bike.GetComponentInChildren<RiderRig>(true));
+        Set("bikeCamera", Object.FindAnyObjectByType<BikeCamera>(FindObjectsInactive.Include));
+        Set("pursuer", Object.FindAnyObjectByType<PursuerController>(FindObjectsInactive.Include));
+        Set("track", Object.FindAnyObjectByType<ChaseTrack>(FindObjectsInactive.Include));
+        Set("game", Object.FindAnyObjectByType<GameStateManager>(FindObjectsInactive.Include));
+        Set("rampPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(RampPath));
+        Set("cliffMaterial", AssetDatabase.LoadAssetAtPath<Material>("Assets/Level/Forest/RockFace.mat"));
+        Set("fireMaterial", AssetDatabase.LoadAssetAtPath<Material>("Assets/VFX/VFX_Particle.mat"));
+        Set("smokeMaterial", smoke);
+        Set("skidMaterial", skid);
+        Set("trailMaterial", AssetDatabase.LoadAssetAtPath<Material>("Assets/VFX/VFX_Trail.mat"));
+        Set("roarClip", Clip("chase_mech_roar"));
+        Set("wallHitClip", Clip("chase_mech_grab"));
+        Set("blastClip", Clip("chase_finale_blast"));
+        Set("skidClip", Clip("chase_finale_skid"));
+        var hide = so.FindProperty("hideCanvases");
+        hide.arraySize = 0;
+        foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include))
+        {
+            if (!c.isRootCanvas || (c.name != "HUD" && c.name != "MobileControls")) continue;
+            hide.arraySize++;
+            hide.GetArrayElementAtIndex(hide.arraySize - 1).objectReferenceValue = c;
+            report.AppendLine($"  ChaseSystems/ChaseFinale.hideCanvases += {c.name}");
+        }
+        so.ApplyModifiedPropertiesWithoutUndo();
+        var dso = new SerializedObject(director);
+        dso.FindProperty("finale").objectReferenceValue = finale;
+        dso.ApplyModifiedPropertiesWithoutUndo();
+        report.AppendLine("  ChaseSystems/ChaseDirector.finale = ChaseFinale (ravine at 4900 m = 3:00 into a clean ride, 46 m wide, 26 m deep; road clear from 4700 m, cutscene from 4790 m)");
+    }
 
     /// <summary>
     /// Adds the checkpoint gates to the existing ForestChase scene without rebuilding it (2026-12-15): builds the gate
@@ -829,7 +952,7 @@ public static class ForestChaseBuilder
             sso.FindProperty("playerHealth").objectReferenceValue = bikeHealth;
             sso.ApplyModifiedPropertiesWithoutUndo();
         }
-        report.AppendLine("  GameFlow: PlayerLives and CheckpointManager removed (endless run: a crash or being caught is Game Over); GameStateManager.nextLevelScene '' (last level for now), " +
+        report.AppendLine("  GameFlow: PlayerLives and CheckpointManager removed (a crash or being caught is Game Over); GameStateManager.nextLevelScene '' (last level for now), " +
                           "playerHealth -> Bike/PlayerHealth, lives / checkpoints / respawnScreen cleared; LevelStats.playerHealth -> Bike/PlayerHealth");
 
         // ---- HUD ----
@@ -939,6 +1062,8 @@ public static class ForestChaseBuilder
                           "speed 20 -> 34 m/s over 4 km; reaction window 2.1 -> 1.25 s, min 22 m; filler enemy between rows 45 -> 85 %; each blaster kill pushes the giant back 0.35 m; " +
                           "checkpoint gates at 1100 / 1900 / 2800 m (Retry resumes there, 130 m clear road); " +
                           "turret and shell prefabs, blaster) + ChaseTutorial (blaster)");
+
+        AddFinale(director);
 
         var wind = new GameObject("Ambience_ForestWind");
         var ws = wind.AddComponent<AudioSource>();

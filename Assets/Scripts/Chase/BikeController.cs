@@ -15,7 +15,7 @@ using UnityEngine;
 [RequireComponent(typeof(BikeJump))]
 public class BikeController : MonoBehaviour
 {
-    public enum Mode { Parked, Riding, Crashed }
+    public enum Mode { Parked, Riding, Crashed, Cinematic }
 
     [Header("References (found automatically if empty)")]
     [SerializeField] private PlayerInputHandler input;
@@ -46,6 +46,8 @@ public class BikeController : MonoBehaviour
     [SerializeField, Min(0f)] private float fallDamage = 30f;
     [Tooltip("Height below the road at which a fall into a ravine is caught.")]
     [SerializeField, Range(-20f, -0.5f)] private float fallLimit = -2.5f;
+    // Coming back over the road from lower than this (m) means the bike hit the ravine's far wall; less is a landing.
+    private const float LandingTolerance = 0.35f;
 
     public Mode CurrentMode { get; private set; } = Mode.Parked;
     /// <summary>Forward speed the bike settles at (set by the director).</summary>
@@ -101,7 +103,7 @@ public class BikeController : MonoBehaviour
     private void Update()
     {
         float dt = Time.deltaTime;
-        if (dt <= 0f || CurrentMode == Mode.Parked) return;
+        if (dt <= 0f || CurrentMode == Mode.Parked || CurrentMode == Mode.Cinematic) return;
 
         bool control = CurrentMode == Mode.Riding && input != null && input.InputEnabled && !input.IsPaused;
         SteerInput = control && SteeringEnabled ? Mathf.Clamp(input.MoveInput.x, -1f, 1f) : 0f;
@@ -134,8 +136,15 @@ public class BikeController : MonoBehaviour
         // ---- Vertical
         float groundY = 0f;
         bool hasGround = track == null || track.GroundAt(p.x, p.z, out groundY);
-        p.y = Jump.Tick(jumpPressed, hasGround, groundY, dt);
-        if (p.y < fallLimit && CurrentMode == Mode.Riding) p = RecoverFromFall(p);
+        // At speed a ravine is crossed before the bike drops to the fall limit, so the far wall counts too. The height is
+        // last frame's (still over the ravine): a fast landing from above that ends below the road in one step is no fall.
+        bool hitFarWall = hasGround && Jump.Airborne && Jump.VerticalSpeed <= 0f && Jump.Height < groundY - LandingTolerance;
+        if (hitFarWall && CurrentMode == Mode.Riding) p = RecoverFromFall(p);
+        else
+        {
+            p.y = Jump.Tick(jumpPressed, hasGround, groundY, dt);
+            if (p.y < fallLimit && CurrentMode == Mode.Riding) p = RecoverFromFall(p);
+        }
         transform.position = p;
 
         invulnerableLeft = Mathf.Max(0f, invulnerableLeft - dt);
@@ -186,6 +195,23 @@ public class BikeController : MonoBehaviour
         if (CurrentMode != Mode.Riding) return;
         if (health != null && !health.IsDead) health.Kill(by);
         else Crash();
+    }
+
+    /// <summary>The ending takes the bike over: no input, no hits; <see cref="ChaseFinale"/> moves it from now on.</summary>
+    public void BeginCinematic()
+    {
+        CurrentMode = Mode.Cinematic;
+        SteerVelocity = 0f;
+        SteerInput = 0f;
+        invulnerableLeft = 0f;
+    }
+
+    /// <summary>Places the bike for this frame of a cinematic; the speed drives the wheels and the engine sound.</summary>
+    public void SetCinematicMotion(Vector3 position, float speed)
+    {
+        if (CurrentMode != Mode.Cinematic) return;
+        transform.position = position;
+        Speed = speed;
     }
 
     private void OnDied() => Crash();

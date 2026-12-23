@@ -294,6 +294,8 @@ public static class SciFiFacilityBuilder
         for (int k = 0; k < corridorZ.Length; k++)
             Corridor(corridors, -3f, corridorZ[k], 1, corridorWalls, $"Corridor_{k + 1}", plainUpper);
 
+        report.Append(LabFixes.CloseWallRecesses());
+
         // Pits (4 m deep) and room 7's raised island.
         Pit(room2, -15f, 40f, 5, 4);
         Pit(room5, -15f, 154f, 5, 2);
@@ -325,6 +327,7 @@ public static class SciFiFacilityBuilder
         report.AppendLine($"  room 7: P1 (-6,1.0,242.5), P2 (0,2.0,245), P3 (6,3.0,248.5) rising in 2 m gaps; island top y {IslandHeight} (z 252..264) with a block (-3,{IslandHeight + 1.2f},257); island -> exit ledge: 6 m gap, {IslandHeight} m drop (hover)");
         Platform(room8, "R8_Platform_W", new Vector3(-13f, 1.2f, 297f));
         Platform(room8, "R8_Platform_E", new Vector3(13f, 1.2f, 303f));
+        report.Append(LabFixes.SolidPlatforms()); // no walkers underneath the ones that stand on a floor
 
         // ---- Laboratory dressing: supports, ceiling trusses and light fixtures, wall lamps, pipes, equipment ----
         foreach (var r in rooms) Dress(r.Root, r.X0, r.Z0, r.Cx, r.Cz, 4f * r.Layers, r.HasFloor);
@@ -480,6 +483,7 @@ public static class SciFiFacilityBuilder
         FallZone(fallTriggers, "Room7_PitA", new Vector3(0f, -2.6f, 246f), new Vector3(30f, 2.2f, 12f), Respawn(fallTriggers, "Room7_RespawnEntry", new Vector3(0f, 0.05f, 237f)), 10f);
         FallZone(fallTriggers, "Room7_PitB", new Vector3(0f, -2.6f, 267f), new Vector3(30f, 2.2f, 6f), Respawn(fallTriggers, "Room7_RespawnIsland", new Vector3(0f, IslandHeight + 0.05f, 254f)), 10f);
         FallZone(fallTriggers, "WorldSafetyNet", new Vector3(0f, -25f, 180f), new Vector3(200f, 10f, 420f), spawn, 0f);
+        report.Append(LabFixes.SafetyNetToCheckpoint());
         var skulls = new (string pit, Vector3 p)[]
         {
             ("Room2", new Vector3(-10f, -1.3f, 45f)), ("Room2", new Vector3(12f, -1.3f, 44f)), ("Room2", new Vector3(0f, -1.3f, 51f)),

@@ -52,7 +52,7 @@ public static class LevelSelectSetup
         },
         new LevelInfo
         {
-            Scene = "ForestChase", Kicker = "CHAPTER 02", Name = "THE AWAKENING", Objective = "Outrun the giant down the endless forest road.",
+            Scene = "ForestChase", Kicker = "CHAPTER 02", Name = "THE AWAKENING", Objective = "Outrun the giant down the forest road.",
             ThumbArt = "Assets/Story/Chapter02/Panels/ch02_12_hero.png", ThumbArtCentreY = 0.47f, ShowBestDistance = true,
         },
     };

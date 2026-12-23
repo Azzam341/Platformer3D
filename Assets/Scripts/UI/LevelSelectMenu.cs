@@ -30,7 +30,7 @@ public class LevelSelectMenu : MonoBehaviour
         public bool alwaysOpen;
         [Tooltip("Also open once the blaster has been found (GameProgress.GunUnlocked).")]
         public bool openWhenGunFound;
-        [Tooltip("An endless level: the status shows the best distance instead of CLEARED / time.")]
+        [Tooltip("A chase: until it is cleared, the status shows the best distance.")]
         public bool showBestDistance;
     }
 
@@ -74,7 +74,7 @@ public class LevelSelectMenu : MonoBehaviour
                 float best = GameProgress.BestTime(card.scene);
                 float bestDistance = GameProgress.BestDistance(card.scene);
                 if (!open) { card.status.text = "LOCKED   REACH IT IN THE STORY"; card.status.color = lockedColor; }
-                else if (card.showBestDistance) { card.status.text = bestDistance > 0f ? $"BEST {Mathf.FloorToInt(bestDistance)} M" : "NO RIDE YET"; card.status.color = bestDistance > 0f ? clearedColor : openColor; }
+                else if (card.showBestDistance && !cleared) { card.status.text = bestDistance > 0f ? $"BEST {Mathf.FloorToInt(bestDistance)} M" : "NO RIDE YET"; card.status.color = bestDistance > 0f ? clearedColor : openColor; }
                 else if (cleared) { card.status.text = best > 0f ? $"CLEARED   BEST {FormatTime(best)}" : "CLEARED"; card.status.color = clearedColor; }
                 else { card.status.text = "NOT CLEARED YET"; card.status.color = openColor; }
             }

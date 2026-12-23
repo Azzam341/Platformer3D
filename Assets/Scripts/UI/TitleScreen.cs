@@ -120,8 +120,10 @@ public class TitleScreen : MonoBehaviour
             else if (SettingsOpen) settingsMenu.Back();
         }
         // Keep a button selected for keyboard and gamepad (a mouse click on empty space clears the selection).
+        // A generic Bluetooth controller is a Joystick, not a Gamepad.
         if (!PanelOpen && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null &&
-            (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame || Gamepad.current != null && Gamepad.current.wasUpdatedThisFrame))
+            (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame || Gamepad.current != null && Gamepad.current.wasUpdatedThisFrame ||
+             Joystick.current != null && Joystick.current.wasUpdatedThisFrame))
             Select(playButton);
     }
 

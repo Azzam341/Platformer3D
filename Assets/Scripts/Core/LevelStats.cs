@@ -70,6 +70,19 @@ public class LevelStats : MonoBehaviour
         if (running) elapsedTime += Time.deltaTime;
     }
 
+    /// <summary>
+    /// Defeated enemies counted by the level itself (the chase spawns its enemies as it goes, so there is no total), or
+    /// -1 to use the enemies placed in the scene.
+    /// </summary>
+    public int CountedDefeated { get; private set; } = -1;
+    public void SetEnemiesDefeated(int count) => CountedDefeated = count;
+
+    /// <summary>Adds time already ridden before a checkpoint this run resumed from.</summary>
+    public void AddTime(float seconds) => elapsedTime += Mathf.Max(0f, seconds);
+
+    /// <summary>Adds damage already taken before a checkpoint this run resumed from.</summary>
+    public void AddDamage(float amount) => damageTaken += Mathf.Max(0f, amount);
+
     /// <summary>Freezes the timer (level complete, or a story intro before gameplay).</summary>
     public void Stop() => running = false;
 

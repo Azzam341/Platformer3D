@@ -65,9 +65,10 @@ public class ChaseTarget : MonoBehaviour
         Velocity = Vector3.zero;
     }
 
-    private void OnDamaged(DamageInfo info, float amount)
+    // Damaged is raised before the health marks itself dead, so go by the health left, not by IsDead.
+    private void OnDamaged(DamageInfo info, float healthLeft)
     {
-        if (reported || health == null || !health.IsDead) return;
+        if (reported || healthLeft > 0f) return;
         reported = true;
         Defeated?.Invoke(this, info.Source);
     }

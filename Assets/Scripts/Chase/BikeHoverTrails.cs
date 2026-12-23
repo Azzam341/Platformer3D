@@ -42,7 +42,7 @@ public class BikeHoverTrails : MonoBehaviour
     private void LateUpdate()
     {
         if (bike == null) return;
-        bool air = bike.Jump.Airborne && bike.CurrentMode == BikeController.Mode.Riding;
+        bool air = bike.Jump.Airborne && (bike.CurrentMode == BikeController.Mode.Riding || bike.CurrentMode == BikeController.Mode.Cinematic);
         for (int i = 0; i < renderers.Length; i++)
             if (renderers[i] != null) renderers[i].transform.position = trails[i].HeadPosition;
         if (air != emitting)

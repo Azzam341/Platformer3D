@@ -16,6 +16,8 @@ using UnityEngine;
 ///      alone, with a reaction window that shrinks slowly (spacing = speed x reaction time, never under a minimum).
 ///      Between rows a single "filler" enemy appears more and more often, so the road is rarely empty. Every row
 ///      leaves a way through: a free lane, a jump, or a walker the blaster can shoot. Speed rises with distance.
+///   5. The ending: about three minutes in (4900 m) the road is cleared and <see cref="ChaseFinale"/> takes over: the jump
+///      over the great ravine, the giant's fall, the slide, and the level is complete. Without a finale it is endless.
 /// Everything spawned is pooled and prewarmed behind the comic (no instantiation during the ride). The world is
 /// shifted back every 2 km (<see cref="ChaseWorld"/>). Distance and best distance go to the HUD and are saved
 /// (<see cref="GameProgress"/>); the blaster's heat and kills go to the HUD, and each kill pushes the giant back a little.
@@ -43,6 +45,8 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
     [SerializeField] private ChaseHUD hud;
     [SerializeField] private GameStateManager game;
     [SerializeField] private BikeBlaster blaster;
+    [Tooltip("The ending. Empty = the chase never ends.")]
+    [SerializeField] private ChaseFinale finale;
 
     [Header("Spawned things (pooled)")]
     [SerializeField] private GameObject walkerPrefab;
@@ -119,7 +123,7 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
     [SerializeField, Range(0, 8)] private int prewarmTurrets = 3;
     [SerializeField, Range(0, 40)] private int prewarmShells = 18;
 
-    private enum State { Waiting, Intro, Running, Over }
+    private enum State { Waiting, Intro, Running, Over, Finale }
     private State state = State.Waiting;
     private float introStart;
     private float nextRowAbs = -1f;
@@ -153,6 +157,7 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         if (hud == null) hud = FindAnyObjectByType<ChaseHUD>();
         if (game == null) game = FindAnyObjectByType<GameStateManager>();
         if (blaster == null) blaster = FindAnyObjectByType<BikeBlaster>();
+        if (finale == null) finale = FindAnyObjectByType<ChaseFinale>();
         ChaseWorld.ResetOffset();
         sceneName = gameObject.scene.name;
         SetUpResume();
@@ -186,6 +191,12 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         Prewarm(shellPrefab, prewarmShells);
         Prewarm(checkpointGatePrefab, 2);
         if (tutorial != null) tutorial.SetObstacles(tutorialLogAt, tutorialWalkerAt, tutorialWallAt);
+        if (finale != null) finale.Prepare(); // cuts its ravine before the road is built
+        if (Resumed && game != null && game.Stats != null)
+        {
+            game.Stats.AddTime(LevelSession.CheckpointTime);
+            game.Stats.AddDamage(LevelSession.CheckpointDamage);
+        }
         if (track != null) track.Build(this, startAbs);
         if (pursuer != null) pursuer.PlaceBehind(pursuerStartDistance);
         if (bikeCamera != null) bikeCamera.HoldHero(heroCameraOffset, heroLookAt, heroFieldOfView);
@@ -220,7 +231,8 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         while (nextCheckpoint < checkpointsAt.Length && d >= checkpointsAt[nextCheckpoint])
         {
             float cp = checkpointsAt[nextCheckpoint];
-            LevelSession.ReachCheckpoint(cp);
+            var stats = game != null ? game.Stats : null;
+            LevelSession.ReachCheckpoint(cp, stats != null ? stats.ElapsedTime : 0f, TotalKills, stats != null ? stats.DamageTaken : 0f);
             if (gates.TryGetValue(nextCheckpoint, out var gate) && gate != null && gate.isActiveAndEnabled) gate.MarkReached();
             if (hud != null) hud.ShowCheckpoint($"CHECKPOINT  ·  {cp:0} M");
             nextCheckpoint++;
@@ -282,11 +294,30 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
             {
                 hud.SetDistance(d, Mathf.Max(bestDistance, d));
                 hud.SetDanger(pursuer != null ? pursuer.Proximity : 0f, true);
-                if (blaster != null) hud.SetBlaster(blaster.Heat01, blaster.IsOverheated, blaster.Kills);
+                if (blaster != null) hud.SetBlaster(blaster.Heat01, blaster.IsOverheated, TotalKills);
             }
             if (bike.CurrentMode == BikeController.Mode.Crashed) EndRun(d);
-            else PassCheckpoints(d);
+            else
+            {
+                PassCheckpoints(d);
+                if (state == State.Running && finale != null && d >= finale.StartAt) BeginFinale(d);
+            }
         }
+        // The floating origin stays put during the ending; the road is still built until the bike takes off.
+        else if (state == State.Finale && finale.RoadStillNeeded) track.Tick(bike.transform.position.z);
+    }
+
+    /// <summary>Enemies downed in this run, including those before the checkpoint it resumed from.</summary>
+    private int TotalKills => (blaster != null ? blaster.Kills : 0) + (Resumed ? LevelSession.CheckpointKills : 0);
+
+    /// <summary>The road's end is reached: the ending takes over.</summary>
+    private void BeginFinale(float d)
+    {
+        if (!finale.Begin()) return;
+        state = State.Finale;
+        if (game != null && game.Stats != null) game.Stats.SetEnemiesDefeated(TotalKills);
+        if (d > bestDistance) { bestDistance = d; GameProgress.RecordDistance(sceneName, d); }
+        if (hud != null) { hud.HidePrompt(); hud.HideCheckpoint(); }
     }
 
     private void BeginIntro()
@@ -337,8 +368,10 @@ public class ChaseDirector : MonoBehaviour, IChasePlanner
         if (tutorialWallAt >= a0 && tutorialWallAt < a1) PlaceRow(seg, RowType.WalkerWall, tutorialWallAt);
         if (a1 <= freePlayFrom) return;
         if (nextRowAbs < freePlayFrom) nextRowAbs = freePlayFrom + 25f;
+        float rowsEnd = finale != null ? finale.ClearFrom : float.PositiveInfinity;
         while (nextRowAbs < a1 - 4f)
         {
+            if (nextRowAbs >= rowsEnd) return; // the clear road before the ending
             if (nextRowAbs < a0 + 4f) { nextRowAbs = a0 + 4f; continue; }
             float z = nextRowAbs;
             var type = Choose(z);

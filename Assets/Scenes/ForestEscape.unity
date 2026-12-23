@@ -9727,6 +9727,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 40540516}
+  preferCheckpoint: 0
   fallDamage: 0
   fallDamagePercent: 10
   killEnemies: 1
@@ -29306,6 +29307,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 1385410156}
+  preferCheckpoint: 0
   fallDamage: 0
   fallDamagePercent: 10
   killEnemies: 1
@@ -46205,6 +46207,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 1625545880}
+  preferCheckpoint: 0
   fallDamage: 0
   fallDamagePercent: 10
   killEnemies: 1
@@ -58610,6 +58613,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 360886235}
+  preferCheckpoint: 0
   fallDamage: 0
   fallDamagePercent: 10
   killEnemies: 1
@@ -64134,6 +64138,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 494250802}
+  preferCheckpoint: 1
   fallDamage: 0
   fallDamagePercent: 0
   killEnemies: 1
@@ -80661,6 +80666,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 2090892161}
+  preferCheckpoint: 0
   fallDamage: 0
   fallDamagePercent: 10
   killEnemies: 1
@@ -101128,6 +101134,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 1300825199}
+  preferCheckpoint: 0
   fallDamage: 0
   fallDamagePercent: 10
   killEnemies: 1
@@ -102861,6 +102868,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 907337834}
+  preferCheckpoint: 0
   fallDamage: 0
   fallDamagePercent: 10
   killEnemies: 1
@@ -110103,6 +110111,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 2106917582}
+  preferCheckpoint: 0
   fallDamage: 0
   fallDamagePercent: 10
   killEnemies: 1
@@ -128744,6 +128753,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 130369333}
+  preferCheckpoint: 0
   fallDamage: 0
   fallDamagePercent: 10
   killEnemies: 1
@@ -137388,6 +137398,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallRecoveryZone
   respawnPoint: {fileID: 34998917}
+  preferCheckpoint: 0
   fallDamage: 0
   fallDamagePercent: 10
   killEnemies: 1

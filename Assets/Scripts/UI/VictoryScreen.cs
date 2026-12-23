@@ -82,7 +82,7 @@ public class VictoryScreen : MonoBehaviour
         }
         statValues.text =
             $"{LevelStats.FormatTime(stats.ElapsedTime)}\n" +
-            $"{stats.EnemiesDefeated} / {stats.EnemiesTotal}\n" +
+            (stats.CountedDefeated >= 0 ? $"{stats.CountedDefeated}\n" : $"{stats.EnemiesDefeated} / {stats.EnemiesTotal}\n") +
             $"{Mathf.RoundToInt(stats.DamageTaken)}\n" +
             $"{stats.Deaths}";
     }

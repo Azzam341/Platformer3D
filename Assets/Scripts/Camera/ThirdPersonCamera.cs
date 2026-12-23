@@ -113,6 +113,11 @@ public class ThirdPersonCamera : MonoBehaviour
             Vector2 look = input.CameraInput;
             yaw += look.x;
             pitch = Mathf.Clamp(pitch - look.y, minPitch, maxPitch); // positive y = look up
+            if (input.RecenterCameraPressed)
+            {
+                yaw = target.eulerAngles.y;
+                pitch = startPitch;
+            }
         }
 
         if (rotationSmoothTime > 0f)

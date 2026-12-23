@@ -18,6 +18,8 @@ public interface IChasePlanner
 /// re-scattered with a seed taken from the segment's index (no two segments look alike, nothing is instantiated after
 /// the start). The planner then gives the segment its hazards. A segment can carry a ravine gap across the road.
 ///
+/// The run ends at one great ravine across the whole landscape (<see cref="SetRavine"/>), jumped in <see cref="ChaseFinale"/>.
+///
 /// Ground for the bike is analytic (<see cref="GroundAt"/>): the road is flat at y 0 except over a gap.
 /// </summary>
 public class ChaseTrack : MonoBehaviour
@@ -85,6 +87,32 @@ public class ChaseTrack : MonoBehaviour
     private int[] roadTris, vergeTris;
     private float[] columns;
     private int rows;
+    private float ravineStart = float.PositiveInfinity, ravineEnd = float.PositiveInfinity, ravineDepth;
+    /// <summary>The ravine keeps its full depth this far either side; beyond it the ground climbs back to the hills.</summary>
+    private const float RavineHalfWidth = 33f;
+
+    /// <summary>
+    /// Cuts the ending's ravine (absolute metres) across the landscape. Call before <see cref="Build"/>. It may span
+    /// several segments; both edges must lie on the ground rows (every <see cref="rowSpacing"/> metres).
+    /// </summary>
+    public void SetRavine(float startAbs, float endAbs, float depth)
+    {
+        ravineStart = startAbs;
+        ravineEnd = endAbs;
+        ravineDepth = depth;
+    }
+
+    private bool InRavine(float absZ, float margin = 0f) => absZ > ravineStart + 0.01f - margin && absZ < ravineEnd - 0.01f + margin;
+
+    /// <summary>Height of the ground mesh along the ravine's rim: interpolated between its columns like the mesh itself.</summary>
+    public float RimHeight(float x, float absZ)
+    {
+        if (columns == null) BuildColumns();
+        for (int i = 0; i < columns.Length - 1; i++)
+            if (x >= columns[i] && x <= columns[i + 1])
+                return Mathf.Lerp(Height(columns[i], absZ, null), Height(columns[i + 1], absZ, null), Mathf.InverseLerp(columns[i], columns[i + 1], x));
+        return Height(x, absZ, null);
+    }
 
     /// <summary>
     /// Creates the segments around absolute distance <paramref name="startAbs"/> (0, or a checkpoint the run resumes
@@ -279,7 +307,7 @@ public class ChaseTrack : MonoBehaviour
             for (int i = 0; i < cols; i++)
             {
                 float x = columns[i];
-                float h = Height(x, az, s);
+                float h = InRavine(az) && Mathf.Abs(x) < RavineHalfWidth ? -ravineDepth : Height(x, az, s);
                 int k = j * cols + i;
                 verts[k] = new Vector3(x, h, lz);
                 // Analytic normal from the height field (no seams between segments).
@@ -301,6 +329,9 @@ public class ChaseTrack : MonoBehaviour
         m.bounds = new Bounds(new Vector3(0f, 0f, segmentLength * 0.5f), new Vector3(groundHalfWidth * 2f, 60f, segmentLength + 2f));
     }
 
+    /// <summary>How deep a scenery rock sits in the ground (m at scale 1).</summary>
+    private const float RockSink = -0.35f;
+
     private void Scatter(Segment s)
     {
         var rng = new System.Random(s.Index * 7919 + 17);
@@ -310,7 +341,10 @@ public class ChaseTrack : MonoBehaviour
         for (int i = 0; i < s.Trees.Length; i++)
             Place(s, s.Trees[i], Rnd, clear + 2.2f, clear + 30f, 0.55f, treeScale, true);
         for (int i = 0; i < s.Rocks.Length; i++)
-            Place(s, s.Rocks[i], Rnd, clear + 1.2f, clear + 14f, 1f, rockScale, true, -0.35f);
+        {
+            Place(s, s.Rocks[i], Rnd, clear + 1.2f, clear + 14f, 1f, rockScale, true, RockSink);
+            KeepOffRoad(s, s.Rocks[i], RideHalfWidth);
+        }
         for (int i = 0; i < s.Bushes.Length; i++)
             Place(s, s.Bushes[i], Rnd, clear + 0.6f, clear + 9f, 1.6f, bushScale, false);
     }
@@ -323,7 +357,7 @@ public class ChaseTrack : MonoBehaviour
         float x = side * Mathf.Lerp(minX, maxX, u);
         float lz = rnd() * segmentLength;
         float az = s.AbsStart + lz;
-        if (s.HasGap && az > s.GapStart - 2f && az < s.GapEnd + 2f && Mathf.Abs(x) < gapHalfWidth + 2f)
+        if (InRavine(az, 2f) || s.HasGap && az > s.GapStart - 2f && az < s.GapEnd + 2f && Mathf.Abs(x) < gapHalfWidth + 2f)
         {
             t.gameObject.SetActive(false);
             return;
@@ -333,6 +367,27 @@ public class ChaseTrack : MonoBehaviour
         t.localPosition = new Vector3(x, Height(x, az, s) + sink * k, lz);
         t.localRotation = Quaternion.Euler(0f, randomYaw ? rnd() * 360f : (side > 0 ? 180f : 0f) + (rnd() - 0.5f) * 60f, 0f);
         t.localScale = Vector3.one * k;
+    }
+
+    /// <summary>
+    /// Moves a placed rock outwards when its size makes it reach inside <paramref name="edge"/>: the bike would ride through
+    /// it. All other scatter stays where the seed puts it (the story comic's last panel shows the start of this road).
+    /// </summary>
+    private void KeepOffRoad(Segment s, Transform t, float edge)
+    {
+        if (t == null || !t.gameObject.activeSelf) return;
+        var r = t.GetComponentInChildren<Renderer>();
+        if (r == null) return;
+        Vector3 p = t.localPosition;
+        float side = Mathf.Sign(p.x);
+        // A rock fills an ellipse of its box rather than the corners: that decides, the whole box then clears the edge.
+        Bounds b = r.localBounds;
+        float ax = r.transform.TransformVector(b.extents.x, 0f, 0f).x, az = r.transform.TransformVector(0f, 0f, b.extents.z).x;
+        float middle = side * (r.transform.TransformPoint(b.center).x - s.Root.position.x);
+        if (middle - new Vector2(ax, az).magnitude >= edge) return;
+        p.x += side * (edge - middle + Mathf.Abs(ax) + Mathf.Abs(az));
+        p.y = Height(p.x, s.AbsStart + p.z, s) + RockSink * t.localScale.x;
+        t.localPosition = p;
     }
 
     private void OnEnable() => ChaseWorld.Shifted += OnShift;
