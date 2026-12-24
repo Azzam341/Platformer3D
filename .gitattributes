@@ -169,3 +169,5 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+# Terrain data is binary too: as text, git strips bytes from it and clones get a broken level
+*Terrain*.asset         binary
